@@ -1,11 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/arc/button/button";
 import { useAction } from "@/hooks/use-dashboard";
 import { setGoalPaused } from "@/server/actions";
 import { goalReadyBy } from "@/lib/finance";
 import { formatINR } from "@/lib/money";
-import type { DashboardData } from "@/lib/types";
+import type { DashboardData, Goal } from "@/lib/types";
 import { useUI } from "@/stores/ui";
 import {
   Chip,
@@ -14,6 +15,7 @@ import {
   ProgressBar,
   SectionHeader,
 } from "./primitives";
+import { DeleteGoalDialog } from "./delete-goal-dialog";
 
 export function Wishlist({ data }: { data: DashboardData }) {
   const openModal = useUI((s) => s.openModal);
@@ -21,6 +23,7 @@ export function Wishlist({ data }: { data: DashboardData }) {
   const pause = useAction(setGoalPaused, {
     success: (_, i) => (i.paused ? "Goal paused" : "Goal resumed"),
   });
+  const [deleting, setDeleting] = useState<Goal | null>(null);
   const earmarked = data.goals.reduce((a, g) => a + g.assigned, 0);
   const n = data.goals.length;
   const nPaused = data.goals.filter((g) => g.paused).length;
@@ -172,6 +175,15 @@ export function Wishlist({ data }: { data: DashboardData }) {
                         />
                         {funded ? "Funded" : "Assign ₹"}
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Delete ${g.name}`}
+                        title="Delete goal"
+                        onClick={() => setDeleting(g)}
+                      >
+                        <i className="ri-delete-bin-line text-[16px]" aria-hidden />
+                      </Button>
                     </div>
                   </li>
                 );
@@ -180,6 +192,7 @@ export function Wishlist({ data }: { data: DashboardData }) {
           </>
         )}
       </Panel>
+      <DeleteGoalDialog goal={deleting} onClose={() => setDeleting(null)} />
     </section>
   );
 }

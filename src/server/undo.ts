@@ -56,7 +56,7 @@ export function readUndoToken(token: string, userId: string): UndoStep[] {
 }
 
 /** JSON turned timestamps into strings; Drizzle wants Dates back for timestamp columns. */
-const TIMESTAMP_KEYS = new Set(["createdAt", "updatedAt", "pausedAt", "balanceSetAt"]);
+const TIMESTAMP_KEYS = new Set(["createdAt", "updatedAt", "pausedAt", "deletedAt", "balanceSetAt"]);
 function revive(row: Row): Row {
   const out: Row = {};
   for (const [k, v] of Object.entries(row)) out[k] = TIMESTAMP_KEYS.has(k) && typeof v === "string" ? new Date(v) : v;

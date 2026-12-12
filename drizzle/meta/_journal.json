@@ -29,6 +29,13 @@
       "when": 1794476822722,
       "tag": "0003_nice_baron_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797090336683,
+      "tag": "0004_goal_soft_delete",
+      "breakpoints": true
     }
   ]
 }

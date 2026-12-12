@@ -231,8 +231,15 @@ export const goal = pgTable(
     name: text("name").notNull(),
     target: paise("target").notNull(),
     monthly: paise("monthly").notNull(),
-    /** Set while the goal is paused: it stays listed but its monthly amount isn't set aside. Goals are never deleted. */
+    /** Set while the goal is paused: it stays listed but its monthly amount isn't set aside. */
     pausedAt: timestamp("paused_at", { withTimezone: true }),
+    /**
+     * Set when the user deletes the goal. Deleted goals are kept (with their contributions) but hidden
+     * everywhere: they drop out of safe to spend, and the money assigned to them is free again.
+     */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** Optional reason the user gave when deleting the goal. */
+    deleteReason: text("delete_reason"),
     ...timestamps,
   },
   (t) => [
@@ -240,6 +247,7 @@ export const goal = pgTable(
     check("goal_target_pos", sql`${t.target} > 0`),
     check("goal_monthly_pos", sql`${t.monthly} > 0`),
     check("goal_name_len", sql`char_length(${t.name}) BETWEEN 1 AND 80`),
+    check("goal_delete_reason_len", sql`char_length(${t.deleteReason}) <= 200`),
   ],
 );
 

@@ -54,9 +54,8 @@ function GoalForm({ onDone }: { onDone: () => void }) {
           aria-hidden
         />
         <span>
-          Goals can&apos;t be deleted, so pick one you mean. If you need a
-          break, you can pause it: a paused goal isn&apos;t counted in
-          today&apos;s safe to spend.
+          Pick one you mean. If you need a break, you can pause it: a paused
+          goal isn&apos;t counted in today&apos;s safe to spend.
         </span>
       </div>
       <Input

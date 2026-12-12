@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -181,7 +181,6 @@ const goalInput = z
   })
   .refine((g) => g.monthly <= g.target, { message: "Monthly amount can't be more than the target" });
 const _createGoal = action(goalInput, async (userId, d, ctx) => {
-  // A goal can't be deleted, except by undoing its creation within the undo window.
   const [row] = await db
     .insert(goal)
     .values({ userId, name: d.name, target: d.target, monthly: d.monthly })
@@ -200,7 +199,7 @@ const _contributeToGoal = action(contributeInput, async (userId, d, ctx) => {
       await tx
         .select({ target: goal.target, pausedAt: goal.pausedAt })
         .from(goal)
-        .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId)))
+        .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId), isNull(goal.deletedAt)))
         .for("update"),
       "goal",
     );
@@ -224,7 +223,7 @@ export async function contributeToGoal(input: z.input<typeof contributeInput>) {
   return _contributeToGoal(input);
 }
 
-/** Goals can't be deleted (a goal is a goal); pausing takes one out of safe-to-spend until resumed. */
+/** Pausing takes a goal out of safe-to-spend until resumed. */
 const pauseInput = z.object({ goalId: id, paused: z.boolean() });
 const _setGoalPaused = action(pauseInput, async (userId, d, ctx) => {
   await db.transaction(async (tx) => {
@@ -232,7 +231,7 @@ const _setGoalPaused = action(pauseInput, async (userId, d, ctx) => {
       await tx
         .select({ pausedAt: goal.pausedAt })
         .from(goal)
-        .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId)))
+        .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId), isNull(goal.deletedAt)))
         .for("update"),
       "goal",
     );
@@ -245,6 +244,35 @@ const _setGoalPaused = action(pauseInput, async (userId, d, ctx) => {
 });
 export async function setGoalPaused(input: z.input<typeof pauseInput>) {
   return _setGoalPaused(input);
+}
+
+/**
+ * Deleting hides the goal everywhere but keeps the row and its contributions, so the reason stays
+ * tied to what the goal was. The money assigned to it is no longer earmarked. Undo brings it back.
+ */
+const deleteGoalInput = z.object({
+  goalId: id,
+  reason: z.string().trim().max(200, "Keep the reason under 200 characters").optional(),
+});
+const _deleteGoal = action(deleteGoalInput, async (userId, d, ctx) => {
+  await db.transaction(async (tx) => {
+    const prev = assertFound(
+      await tx
+        .select({ deletedAt: goal.deletedAt, deleteReason: goal.deleteReason })
+        .from(goal)
+        .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId), isNull(goal.deletedAt)))
+        .for("update"),
+      "goal",
+    );
+    await tx
+      .update(goal)
+      .set({ deletedAt: sql`now()`, deleteReason: d.reason || null })
+      .where(and(eq(goal.id, d.goalId), eq(goal.userId, userId)));
+    ctx.undo({ op: "upd", table: "goal", id: d.goalId, set: prev });
+  });
+});
+export async function deleteGoal(input: z.input<typeof deleteGoalInput>) {
+  return _deleteGoal(input);
 }
 
 /* ───────────────────────────── bills ───────────────────────────── */

@@ -86,7 +86,8 @@ export async function getDashboard(userId: string, month: string, today: string)
       })
       .from(goal)
       .leftJoin(goalContribution, eq(goalContribution.goalId, goal.id))
-      .where(eq(goal.userId, userId))
+      // Deleted goals are kept for their reason but hidden; their assigned money is free again.
+      .where(and(eq(goal.userId, userId), isNull(goal.deletedAt)))
       .groupBy(goal.id)
       .orderBy(asc(goal.createdAt)),
     db
