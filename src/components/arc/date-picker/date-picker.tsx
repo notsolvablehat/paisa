@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, FocusEvent, KeyboardEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { Variants } from "motion/react";
@@ -48,6 +48,8 @@ export function DatePicker({ label, value, onChange, description, placeholder = 
   const hintId = description ? `${controlId}-description` : undefined;
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(monthStart(value ?? new Date()));
+  /** Which side of the trigger the calendar opens on; it flips above when the viewport has no room below. */
+  const [side, setSide] = useState<"bottom" | "top">("bottom");
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -68,6 +70,17 @@ export function DatePicker({ label, value, onChange, description, placeholder = 
     document.addEventListener("pointerdown", onPointerDown);
     return () => { document.removeEventListener("pointerdown", onPointerDown); window.clearTimeout(closeTimer.current); };
   }, []);
+
+  /** Before paint, opens above the trigger when the calendar would run past the bottom of the viewport and there is more room above. */
+  useLayoutEffect(() => {
+    if (!open) return;
+    const trigger = triggerRef.current, popover = popoverRef.current;
+    if (!trigger || !popover) return;
+    const rect = trigger.getBoundingClientRect();
+    const height = popover.offsetHeight + 8 + 8; // gap to the trigger plus a margin from the viewport edge
+    const below = window.innerHeight - rect.bottom, above = rect.top;
+    setSide(height > below && above > below ? "top" : "bottom");
+  }, [open]);
 
   /** Opening moves focus to the day that owns the tab stop, so arrows work at once; a pointer open shows no ring. */
   useEffect(() => {
@@ -117,10 +130,10 @@ export function DatePicker({ label, value, onChange, description, placeholder = 
         <ChevronDown className={styles.chevron} size={16} strokeWidth={1.75} aria-hidden="true" />
       </button>
       <AnimatePresence>
-        {open && <motion.div ref={popoverRef} className={styles.popover} role="dialog" aria-label={`${label} calendar`} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
-          initial={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: .95 }}
+        {open && <motion.div ref={popoverRef} className={styles.popover} data-side={side} role="dialog" aria-label={`${label} calendar`} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
+          initial={reduce ? { opacity: 0 } : { opacity: 0, y: side === "top" ? 8 : -8, scale: .95 }}
           animate={{ opacity: 1, y: 0, scale: 1, transition: reduce ? instant : { ...spring.snappy, opacity: { duration: duration.fast, ease: ease.enter } } }}
-          exit={{ opacity: 0, ...(reduce ? {} : { y: -6, scale: .97 }), transition: { duration: 0.14, ease: ease.standard } }}>
+          exit={{ opacity: 0, ...(reduce ? {} : { y: side === "top" ? 6 : -6, scale: .97 }), transition: { duration: 0.14, ease: ease.standard } }}>
           <Calendar value={value} onChange={selectDate} month={month} onMonthChange={setMonth} minDate={minDate} maxDate={maxDate} disabledDates={disabledDates} locale={locale} showToday={showToday} />
           <div className={styles.footer}><button type="button" onClick={() => selectDate(undefined)} disabled={!value}>Clear</button><span className={styles.status}><AnimatePresence initial={false}><motion.span key={time ?? "none"} variants={reduce ? valueFade : statusRise} initial="enter" animate="center" exit="exit">{value ? `Selected ${formatter.format(value)}` : "Choose a day"}</motion.span></AnimatePresence></span></div>
         </motion.div>}
