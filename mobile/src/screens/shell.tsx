@@ -1,7 +1,6 @@
-import { useNavigate } from "react-router";
-import { AuthCard, AuthShell } from "@/app/(auth)/auth-shell";
+import { NativeScreen, ScreenTitle } from "./ui";
 
-/** Full-screen layout for the app's own screens: paisa's sign-in backdrop with one card in the middle. */
+/** A full-screen page for the app's own flows: back arrow, large title, content. */
 export function Screen({
   title,
   subtitle,
@@ -14,29 +13,10 @@ export function Screen({
   children: React.ReactNode;
 }) {
   return (
-    <AuthShell floats={null}>
-      {back && <BackButton to={back} />}
-      <AuthCard title={title} subtitle={subtitle}>
-        {children}
-      </AuthCard>
-    </AuthShell>
-  );
-}
-
-export function BackButton({ to, label = "Back", onBack }: { to: string; label?: string; onBack?: () => Promise<void> }) {
-  const navigate = useNavigate();
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        await onBack?.();
-        void navigate(to);
-      }}
-      className="app-top-inset fixed top-5 right-5 z-30 flex h-10 items-center gap-1.5 rounded-full border border-(--p-line) bg-(--p-surface) px-4 text-sm font-medium text-(--p-ink)"
-    >
-      <i className="ri-arrow-left-line text-[16px]" aria-hidden />
-      {label}
-    </button>
+    <NativeScreen back={back}>
+      <ScreenTitle title={title} subtitle={subtitle} />
+      <div className="pb-8">{children}</div>
+    </NativeScreen>
   );
 }
 

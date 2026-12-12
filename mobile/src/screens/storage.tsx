@@ -6,7 +6,7 @@ import { LOCAL_USER_ID } from "@/core/db";
 import { backupSummary, exportData, importData, parseBackup, type PaisaBackup } from "@/core/transfer";
 import { APP_HOME } from "@/lib/site";
 import { useResetSession } from "@/hooks/use-dashboard";
-import { pickBackupFile, shareBackup } from "../backup";
+import { pickBackupFile, saveBackup } from "../backup";
 import { localDb } from "../db/local";
 import { signOut } from "../data/auth-client";
 import { apiJSON } from "../data/remote";
@@ -38,7 +38,8 @@ export function StorageScreen() {
   const exportBackup = () =>
     run("export", async () => {
       const backup = mode === "local" ? await exportData(await localDb(), LOCAL_USER_ID) : parseBackup(await apiJSON("/api/m/export"));
-      await shareBackup(backup);
+      const where = await saveBackup(backup);
+      setMessage({ tone: "info", text: `Backup saved to ${where}` });
     });
 
   const chooseRestore = () =>
@@ -61,7 +62,7 @@ export function StorageScreen() {
         <div className="grid gap-4">
           <Note tone="warn">Restoring replaces everything on this phone with the backup. This can&apos;t be undone.</Note>
           <Counts c={backupSummary(restore)} />
-          <div className="flex justify-end gap-2">
+          <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
             <Button variant="ghost" onClick={() => setRestore(null)}>
               Cancel
             </Button>
@@ -86,8 +87,8 @@ export function StorageScreen() {
       back={APP_HOME}
     >
       <div className="grid gap-3">
-        <Choice icon="ri-share-forward-line" title="Export a backup" onClick={exportBackup} disabled={busy != null}>
-          Save a file with all your data to Files or Drive, or send it to yourself.
+        <Choice icon="ri-download-2-line" title="Export a backup" onClick={exportBackup} disabled={busy != null}>
+          Save a file with all your data to this phone&apos;s Documents folder.
         </Choice>
         {local ? (
           <>

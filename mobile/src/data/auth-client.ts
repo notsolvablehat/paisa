@@ -5,9 +5,8 @@ import { api, OFFLINE } from "./remote";
  * The app's version of `@/lib/auth-client`, with the same call shapes the sign-in and sign-up forms use.
  * It talks to the paisa server's better-auth endpoints and keeps the bearer token instead of a cookie.
  *
- * A plain sign-in switches the app to server mode. A sign-in started to copy the account onto the phone
- * (`pending: "import"`) or to upload the phone's data (`pending: "upload"`) leaves the mode alone; the
- * import or upload screen takes over from there.
+ * Signing in only stores the token and the user. The screen that asked decides what comes next:
+ * server mode, copying the account onto the phone, or uploading the phone's data into it.
  */
 
 type AuthResult = { data: { user: { name: string; email: string } } | null; error: { message: string } | null };
@@ -27,12 +26,7 @@ async function authPost(path: string, body: unknown): Promise<AuthResult> {
   }
   const token = res.headers.get("set-auth-token") ?? json.token ?? null;
   if (!token) return { data: null, error: { message: "Signed in, but the server sent no session. Try again." } };
-  const s = appState();
-  await s.update({
-    token,
-    user: { name: json.user.name, email: json.user.email },
-    ...(s.pending ? {} : { mode: "remote" as const }),
-  });
+  await appState().update({ token, user: { name: json.user.name, email: json.user.email } });
   return { data: { user: json.user }, error: null };
 }
 

@@ -103,7 +103,7 @@ export function ImportScreen() {
           <div className="grid gap-4">
             <Note tone="warn">Copying your account replaces everything currently stored on this phone. Export a backup first if you need it.</Note>
             <Counts c={backupSummary(step.backup)} />
-            <div className="flex justify-end gap-2">
+            <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
               <Button variant="ghost" onClick={cancel}>
                 Cancel
               </Button>
@@ -116,7 +116,10 @@ export function ImportScreen() {
       );
     case "done":
       return (
-        <Screen title="Your account is on this phone" subtitle={`Everything from ${email ?? "your account"} was copied.`}>
+        <Screen
+          title="Your data is on this phone"
+          subtitle={`Everything from ${email ?? "your account"} was copied here. paisa now works offline.`}
+        >
           <div className="grid gap-4">
             <Counts c={backupSummary(step.backup)} />
             <Note>
@@ -124,9 +127,9 @@ export function ImportScreen() {
               this phone&apos;s data again later.
             </Note>
             <div className="grid gap-2">
-              <Button onClick={() => void finish(true)}>Keep the server copy and continue</Button>
+              <Button size="lg" onClick={() => void finish(true)}>Start using paisa</Button>
               <Button variant="ghost" onClick={() => setStep({ kind: "confirm-delete", backup: step.backup })}>
-                Delete it from paisa&apos;s servers
+                Delete the copy on paisa&apos;s servers
               </Button>
             </div>
           </div>
@@ -141,7 +144,7 @@ export function ImportScreen() {
               After this, your data lives only on this phone. If the phone is lost or the app is uninstalled, it&apos;s gone,
               unless you export backups. You can create an account and upload again later.
             </Note>
-            <div className="flex justify-end gap-2">
+            <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
               <Button variant="ghost" onClick={() => setStep({ kind: "done", backup: step.backup })} disabled={step.kind === "deleting"}>
                 Keep it
               </Button>
@@ -155,7 +158,7 @@ export function ImportScreen() {
     case "error":
       return (
         <Screen title="That didn't work" subtitle={step.message}>
-          <div className="flex justify-end gap-2">
+          <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
             <Button variant="ghost" onClick={cancel}>
               Back to start
             </Button>

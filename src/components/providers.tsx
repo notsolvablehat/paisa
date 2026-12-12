@@ -9,7 +9,14 @@ import { useState } from "react";
 import { ArcProvider } from "@/components/arc/lib/arc-provider";
 import { ToastStack, ToastStackProvider } from "@/components/arc/toast-stack/toast-stack";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  defaultTheme = "light",
+}: {
+  children: React.ReactNode;
+  /** The theme before the person picks one: the website starts light, the Android app follows the phone. */
+  defaultTheme?: "light" | "dark" | "system";
+}) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -19,7 +26,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
   return (
-    <ThemeProvider attribute="data-theme" defaultTheme="light" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="data-theme" defaultTheme={defaultTheme} enableSystem disableTransitionOnChange>
       <ArcProvider link={Link} image={Image}>
         <QueryClientProvider client={queryClient}>
           <ToastStackProvider duration={5000}>

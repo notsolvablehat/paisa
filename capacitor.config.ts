@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   android: { path: "mobile/android" },
   plugins: {
     SplashScreen: { launchShowDuration: 600, backgroundColor: "#111210", showSpinner: false },
-    Keyboard: { resize: KeyboardResize.Body },
+    Keyboard: { resize: KeyboardResize.Native },
   },
 };
 

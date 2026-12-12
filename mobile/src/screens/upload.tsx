@@ -75,7 +75,7 @@ export function UploadScreen() {
           <div className="grid gap-4">
             <Note tone="warn">Uploading replaces everything in that account with what&apos;s on this phone. This can&apos;t be undone.</Note>
             <Counts c={backupSummary(step.backup)} />
-            <div className="flex justify-end gap-2">
+            <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
               <Button variant="ghost" onClick={stayOnPhone}>
                 Cancel
               </Button>
@@ -104,7 +104,7 @@ export function UploadScreen() {
     case "error":
       return (
         <Screen title="That didn't work" subtitle={step.message}>
-          <div className="flex justify-end gap-2">
+          <div className="mt-2 flex flex-col-reverse gap-2 [&>button]:w-full">
             <Button variant="ghost" onClick={stayOnPhone}>
               Back to the app
             </Button>

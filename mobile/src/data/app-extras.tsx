@@ -19,12 +19,11 @@ export function useExtraMenuItems(): ExtraMenuItem[] {
 }
 
 /**
- * Server mode: sign out and go back to the start (choose storage again).
- * Phone mode: there is no account to leave, so this opens storage settings instead.
+ * Sign out and go back to the start. In phone mode there is no account to leave: this only leaves
+ * phone mode. The data stays on the phone, so choosing "Just on this phone" again picks up where it was.
  */
 export async function signOutAndGetPath(): Promise<string> {
-  if (appState().mode === "local") return "/storage";
-  await signOut();
+  if (appState().mode !== "local") await signOut();
   await appState().update({ mode: null, pending: null });
   return "/welcome";
 }

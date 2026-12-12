@@ -1,7 +1,5 @@
 import { Suspense, useEffect } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
-import SignInPage from "@/app/(auth)/sign-in/page";
-import SignUpPage from "@/app/(auth)/sign-up/page";
 import { AppFrame } from "@/components/dashboard/app-shell";
 import { Dashboard } from "@/components/dashboard/dashboard";
 import { Spinner } from "@/components/dashboard/primitives";
@@ -10,7 +8,7 @@ import { TransactionsPage } from "@/components/transactions/transactions-page";
 import { APP_HOME } from "@/lib/site";
 import { LOCAL_USER, useApp } from "./state";
 import { ImportScreen } from "./screens/import";
-import { BackButton } from "./screens/shell";
+import { SignInScreen, SignUpScreen } from "./screens/auth";
 import { StorageScreen } from "./screens/storage";
 import { UploadScreen } from "./screens/upload";
 import { WelcomeScreen } from "./screens/welcome";
@@ -21,7 +19,7 @@ const Loading = () => (
   </div>
 );
 
-/** Sends people where they belong: choose storage first, then the copy/upload flows, then the app. */
+/** Sends people where they belong: the intro first, then the copy/upload flows, then the app. */
 function Start() {
   const { mode, token, pending } = useApp();
   if (pending === "import" && token) return <Navigate to="/import" replace />;
@@ -42,21 +40,6 @@ function AppLayout() {
     <AppFrame user={mode === "local" ? LOCAL_USER : (user ?? { name: "You", email: "" })}>
       <Outlet />
     </AppFrame>
-  );
-}
-
-/** Sign-in and sign-up reuse the website's pages; back returns to wherever the user came from. */
-function AuthRoute({ children }: { children: React.ReactNode }) {
-  const { mode, pending, token, update } = useApp();
-  // Signed in (by these forms): move on.
-  if (token && (pending || mode === "remote")) return <Start />;
-  const back = mode === "local" ? "/storage" : "/welcome";
-  return (
-    <>
-      {/* Leaving sign-in cancels the copy or upload it was started for. */}
-      <BackButton to={back} onBack={() => update({ pending: null })} />
-      {children}
-    </>
   );
 }
 
@@ -87,8 +70,8 @@ export function App() {
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/welcome" element={<WelcomeScreen />} />
-      <Route path="/sign-in" element={<AuthRoute><SignInPage /></AuthRoute>} />
-      <Route path="/sign-up" element={<AuthRoute><SignUpPage /></AuthRoute>} />
+      <Route path="/sign-in" element={<SignInScreen />} />
+      <Route path="/sign-up" element={<SignUpScreen />} />
       <Route path="/import" element={<ImportScreen />} />
       <Route path="/upload" element={<UploadScreen />} />
       <Route path="/storage" element={<StorageScreen />} />

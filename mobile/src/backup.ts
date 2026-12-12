@@ -1,25 +1,30 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
-import { Share } from "@capacitor/share";
 import type { PaisaBackup } from "@/core/transfer";
 import { todayISO } from "@/lib/dates";
 
 /**
- * Hands a backup file to the user. On the phone it is written to the app's cache and opened in the
- * Android share sheet (save to Files, Drive, send to yourself). In a desktop browser it downloads.
+ * Saves a backup as a file and returns where it went, to tell the user. On the phone it goes in the
+ * shared Documents folder, where the Files app (and Restore) can find it. In a desktop browser it downloads.
  */
-export async function shareBackup(backup: PaisaBackup) {
-  const name = `paisa-backup-${todayISO()}.json`;
+export async function saveBackup(backup: PaisaBackup): Promise<string> {
+  const time = new Date().toTimeString().slice(0, 5).replace(":", "");
+  const name = `paisa-backup-${todayISO()}-${time}.json`;
   const json = JSON.stringify(backup);
   if (!Capacitor.isNativePlatform()) {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: name });
     a.click();
     URL.revokeObjectURL(url);
-    return;
+    return `Downloads › ${name}`;
   }
-  const { uri } = await Filesystem.writeFile({ path: name, data: json, directory: Directory.Cache, encoding: Encoding.UTF8 });
-  await Share.share({ title: "paisa backup", text: "Your paisa data", url: uri, dialogTitle: "Save your paisa backup" });
+  // Android 10 and older ask for storage permission; newer versions need none for the app's own files.
+  const perm = await Filesystem.requestPermissions().catch(() => null);
+  if (perm && perm.publicStorage === "denied") {
+    throw new Error("paisa needs permission to save files. Allow it in Settings › Apps › paisa › Permissions.");
+  }
+  await Filesystem.writeFile({ path: name, data: json, directory: Directory.Documents, encoding: Encoding.UTF8 });
+  return `Documents › ${name}`;
 }
 
 /** Asks the user to pick a backup file and returns its parsed JSON (validated by the caller). */
