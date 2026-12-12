@@ -9,13 +9,9 @@ import {
 } from "@tanstack/react-query";
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import { undo, type ActionResult } from "@/server/actions";
-import type { DashboardData, LedgerData, RemindersData } from "@/lib/types";
+import { dataClient, HttpError } from "@/data/client";
 
-export class HttpError extends Error {
-  constructor(public status: number) {
-    super(`Request failed (${status})`);
-  }
-}
+export { HttpError };
 
 export const dashboardKey = (month: string | null) =>
   ["dashboard", month ?? "current"] as const;
@@ -23,15 +19,7 @@ export const dashboardKey = (month: string | null) =>
 export function useDashboard(month: string | null) {
   return useQuery({
     queryKey: dashboardKey(month),
-    queryFn: async ({ signal }): Promise<DashboardData> => {
-      const qs = month ? `?month=${encodeURIComponent(month)}` : "";
-      const res = await fetch(`/api/dashboard${qs}`, {
-        signal,
-        cache: "no-store",
-      });
-      if (!res.ok) throw new HttpError(res.status);
-      return res.json();
-    },
+    queryFn: ({ signal }) => dataClient.getDashboard(month, signal),
     placeholderData: keepPreviousData,
     retry: (count, err) =>
       !(err instanceof HttpError && err.status === 401) && count < 1,
@@ -127,14 +115,7 @@ export function useAction<I, O>(
 export function useLedger(from: string, to: string) {
   return useQuery({
     queryKey: ["dashboard", "ledger", from, to] as const,
-    queryFn: async ({ signal }): Promise<LedgerData> => {
-      const res = await fetch(
-        `/api/ledger?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-        { signal, cache: "no-store" },
-      );
-      if (!res.ok) throw new HttpError(res.status);
-      return res.json();
-    },
+    queryFn: ({ signal }) => dataClient.getLedger(from, to, signal),
     placeholderData: keepPreviousData,
     retry: (count, err) =>
       !(err instanceof HttpError && err.status === 401) && count < 1,
@@ -144,14 +125,7 @@ export function useLedger(from: string, to: string) {
 export function useReminders(from: string, to: string) {
   return useQuery({
     queryKey: ["dashboard", "reminders", from, to] as const,
-    queryFn: async ({ signal }): Promise<RemindersData> => {
-      const res = await fetch(
-        `/api/reminders?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-        { signal, cache: "no-store" },
-      );
-      if (!res.ok) throw new HttpError(res.status);
-      return res.json();
-    },
+    queryFn: ({ signal }) => dataClient.getReminders(from, to, signal),
     placeholderData: keepPreviousData,
     retry: (count, err) =>
       !(err instanceof HttpError && err.status === 401) && count < 1,

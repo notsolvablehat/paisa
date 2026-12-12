@@ -1,0 +1,44 @@
+/* The app uses the website's styles as they are, with the fonts bundled instead of loaded by Next.js. */
+@import "remixicon/fonts/remixicon.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
+@import "../../src/components/arc/foundation.css";
+@import "../../src/app/globals.css";
+
+/* Tailwind scans paisa's components (code/src) and the app's own screens. */
+@source "../../src";
+@source "./";
+
+:root {
+  --font-inter: "Inter Variable";
+  --font-geist: "Geist Variable";
+}
+
+/*
+ * Android draws the app edge to edge: keep content clear of the status bar and the gesture bar.
+ * (Zero in a desktop browser.)
+ */
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+header.sticky {
+  top: env(safe-area-inset-top, 0px);
+}
+.app-top-inset {
+  margin-top: env(safe-area-inset-top, 0px);
+}
+button[aria-label="Add"].fixed {
+  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+/* A solid strip behind the status bar, so content scrolling under it stays readable. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--p-bg);
+  z-index: 60;
+}

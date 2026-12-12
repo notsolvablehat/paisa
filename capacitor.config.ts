@@ -1,0 +1,16 @@
+import type { CapacitorConfig } from "@capacitor/cli";
+import { KeyboardResize } from "@capacitor/keyboard";
+
+/** The Android app: paisa's screens bundled from mobile/dist, wrapped in a native shell. */
+const config: CapacitorConfig = {
+  appId: "in.mohammedyaseenagha.paisa",
+  appName: "paisa",
+  webDir: "mobile/dist",
+  android: { path: "mobile/android" },
+  plugins: {
+    SplashScreen: { launchShowDuration: 600, backgroundColor: "#f6f6f5", showSpinner: false },
+    Keyboard: { resize: KeyboardResize.Body },
+  },
+};
+
+export default config;

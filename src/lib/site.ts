@@ -14,3 +14,6 @@ export const DESCRIPTION =
 
 /** Where signed-in people land (the dashboard). `/` is the public landing page. */
 export const APP_HOME = "/overview";
+
+/** Origin the Android app's WebView serves its bundled pages from (Capacitor's default). */
+export const APP_ORIGIN = "https://localhost";

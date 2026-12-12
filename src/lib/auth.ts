@@ -2,8 +2,10 @@ import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { bearer } from "better-auth/plugins";
 import { db, schema } from "@/db";
 import { provisionNewUser } from "@/server/provision";
+import { APP_ORIGIN } from "@/lib/site";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -31,7 +33,9 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()], // must stay last
+  // The Android app runs from https://localhost and signs in with a bearer token instead of cookies.
+  trustedOrigins: [APP_ORIGIN],
+  plugins: [bearer(), nextCookies()], // nextCookies must stay last
 });
 
 export type Session = typeof auth.$Infer.Session;

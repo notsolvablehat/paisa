@@ -15,7 +15,7 @@ import {
   type ThemePreference,
 } from "@/components/arc/user-menu/user-menu";
 import { Tooltip } from "@/components/arc/tooltip/tooltip";
-import { signOut } from "@/lib/auth-client";
+import { signOutAndGetPath, useExtraMenuItems } from "@/data/app-extras";
 import { useResetSession } from "@/hooks/use-dashboard";
 import { avatarDataUri } from "@/lib/avatar";
 import { APP_HOME } from "@/lib/site";
@@ -216,9 +216,9 @@ export function Header({
   );
 
   const resetSession = useResetSession();
+  const extraMenuItems = useExtraMenuItems();
   const doSignOut = async () => {
-    await signOut();
-    router.replace("/sign-in");
+    router.replace(await signOutAndGetPath());
     router.refresh();
     resetSession();
   };
@@ -239,6 +239,7 @@ export function Header({
           icon: <i className="ri-question-line text-[15px]" aria-hidden />,
           onSelect: () => setWelcomeOpen(true),
         },
+        ...extraMenuItems,
       ]}
       onSignOut={doSignOut}
     />

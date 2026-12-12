@@ -11,6 +11,16 @@ const securityHeaders = [
     : []),
 ];
 
+/** The Android app (https://localhost in its WebView) calls the API with a bearer token. */
+const appCors = [
+  { key: "Access-Control-Allow-Origin", value: "https://localhost" },
+  { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
+  { key: "Access-Control-Allow-Headers", value: "Authorization, Content-Type" },
+  { key: "Access-Control-Expose-Headers", value: "set-auth-token" },
+  { key: "Access-Control-Max-Age", value: "600" },
+  { key: "Vary", value: "Origin" },
+];
+
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
@@ -27,7 +37,10 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/api/:path*", headers: appCors },
+    ];
   },
 };
 
