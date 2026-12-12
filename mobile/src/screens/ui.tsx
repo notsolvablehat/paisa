@@ -153,3 +153,52 @@ export function OptionCard({
     </button>
   );
 }
+
+/** An on/off switch row, as in Android settings. */
+export function SwitchRow({
+  title,
+  detail,
+  checked,
+  onChange,
+  disabled,
+}: {
+  title: string;
+  detail?: React.ReactNode;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-center gap-4 py-3.5 text-left disabled:opacity-50"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{title}</span>
+        {detail && <span className="mt-0.5 block text-[13px] leading-snug text-(--p-fg3)">{detail}</span>}
+      </span>
+      <span
+        aria-hidden
+        className={`relative h-7 w-12 flex-none rounded-full transition-colors ${checked ? "bg-(--p-accent)" : "bg-(--p-lineStrong)"}`}
+      >
+        <span
+          className={`absolute top-1 size-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+/** A titled group of settings rows. */
+export function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-7">
+      <h2 className="mb-1 text-[13px] font-medium tracking-wide text-(--p-fg3) uppercase">{title}</h2>
+      <div className="divide-y divide-(--p-line)">{children}</div>
+    </section>
+  );
+}

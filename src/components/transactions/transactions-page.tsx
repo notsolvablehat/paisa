@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   DateRangePicker,
@@ -32,6 +32,7 @@ import {
 } from "@/components/dashboard/primitives";
 import { useLedger } from "@/hooks/use-dashboard";
 import { useDeleteSpend } from "@/hooks/use-delete-spend";
+import { useRowSwipe } from "@/hooks/use-row-swipe";
 import { INCOME_SOURCES, SOURCE_META } from "@/lib/constants";
 import {
   addDays,
@@ -135,6 +136,17 @@ function TransactionsView({
   const pathname = usePathname();
   const openModal = useUI((s) => s.openModal);
   const onDelete = useDeleteSpend();
+  const editSpend = useCallback(
+    (row: LedgerRow) =>
+      openModal("Spend", {
+        editTxId: row.id,
+        amount: row.amount,
+        categoryId: row.categoryId ?? undefined,
+        note: row.note,
+        date: row.date,
+      }),
+    [openModal],
+  );
 
   const today = data?.today ?? todayISO();
   const categories = useMemo(() => data?.categories ?? [], [data]);
@@ -290,6 +302,27 @@ function TransactionsView({
     safePage * PAGE_SIZE,
   );
 
+  // Phones: swipe a spend left to delete it, right to edit it.
+  const tableBox = useRef<HTMLDivElement>(null);
+  const shownRows = useRef(pageRows);
+  useEffect(() => {
+    shownRows.current = pageRows;
+  });
+  const swipe = useMemo(
+    () => ({
+      forRow: (key: string) => {
+        const r = shownRows.current.find((x) => x.id === key)?.row;
+        if (!r || r.kind !== "spend") return null;
+        return {
+          left: { label: "Delete", run: () => onDelete(r.id) },
+          right: { label: "Edit", run: () => editSpend(r) },
+        };
+      },
+    }),
+    [onDelete, editSpend],
+  );
+  useRowSwipe(tableBox, swipe);
+
   const totals = useMemo(() => {
     let spent = 0,
       received = 0;
@@ -377,15 +410,7 @@ function TransactionsView({
               <button
                 type="button"
                 aria-label={`Edit ${r.description}`}
-                onClick={() =>
-                  openModal("Spend", {
-                    editTxId: r.row.id,
-                    amount: r.row.amount,
-                    categoryId: r.row.categoryId ?? undefined,
-                    note: r.row.note,
-                    date: r.row.date,
-                  })
-                }
+                onClick={() => editSpend(r.row)}
                 className="grid size-8 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-ink)"
               >
                 <i className="ri-pencil-line text-[15px]" aria-hidden />
@@ -522,6 +547,7 @@ function TransactionsView({
             </EmptyState>
           ) : (
             <div
+              ref={tableBox}
               className={cn(
                 "list-table -mx-2 overflow-x-auto px-2 transition-opacity",
                 ledger.isFetching && "opacity-60",

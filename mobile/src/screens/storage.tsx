@@ -4,7 +4,6 @@ import { useNavigate } from "react-router";
 import { Button } from "@/components/arc/button/button";
 import { LOCAL_USER_ID } from "@/core/db";
 import { backupSummary, exportData, importData, parseBackup, type PaisaBackup } from "@/core/transfer";
-import { APP_HOME } from "@/lib/site";
 import { useResetSession } from "@/hooks/use-dashboard";
 import { pickBackupFile, saveBackup } from "../backup";
 import { localDb } from "../db/local";
@@ -84,7 +83,7 @@ export function StorageScreen() {
           ? "Your data is kept only on this phone."
           : `Your data is on paisa's servers${user ? `, in ${user.email}` : ""}.`
       }
-      back={APP_HOME}
+      back={-1}
     >
       <div className="grid gap-3">
         <Choice icon="ri-download-2-line" title="Export a backup" onClick={exportBackup} disabled={busy != null}>

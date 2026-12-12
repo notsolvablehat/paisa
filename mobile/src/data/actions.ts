@@ -10,6 +10,7 @@ import {
 } from "@/core/mutations";
 import type { UndoStep } from "@/core/undo";
 import { localDb } from "../db/local";
+import { tapFailed, tapSaved, tapUndone } from "../haptics";
 import { appState } from "../state";
 import { api, OFFLINE, UNREACHABLE } from "./remote";
 
@@ -52,9 +53,19 @@ async function runRemote<T>(path: string, input: unknown): Promise<ActionResult<
   }
 }
 
+/** After every write: a small vibration to feel it. (Reminders re-plan from the refreshed data.) */
+function after<R extends ActionResult<unknown>>(r: R, feel: () => void): R {
+  if (r.ok) feel();
+  else tapFailed();
+  return r;
+}
+
 function call<N extends MutationName>(name: N) {
-  return (input: MutationInput<N>): Promise<ActionResult<MutationOutput<N>>> =>
-    appState().mode === "local" ? runLocal(name, input) : runRemote<MutationOutput<N>>(name, input);
+  return async (input: MutationInput<N>): Promise<ActionResult<MutationOutput<N>>> =>
+    after(
+      appState().mode === "local" ? await runLocal(name, input) : await runRemote<MutationOutput<N>>(name, input),
+      tapSaved,
+    );
 }
 
 export const addSpend = call("addSpend");
@@ -75,6 +86,10 @@ export const createCategory = call("createCategory");
 export const setBalance = call("setBalance");
 
 export async function undo(input: { token: string }): Promise<ActionResult> {
+  return after(await undoNow(input), tapUndone);
+}
+
+async function undoNow(input: { token: string }): Promise<ActionResult> {
   if (appState().mode !== "local") return runRemote("undo", input);
   const entry = pendingUndo.get(input.token);
   pendingUndo.delete(input.token);

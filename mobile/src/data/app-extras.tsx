@@ -3,7 +3,7 @@ import type { ExtraMenuItem } from "../../../src/data/app-extras";
 import { appState } from "../state";
 import { signOut } from "./auth-client";
 
-/** The app's version of `@/data/app-extras`: a Storage & backup item, and sign-out that fits the mode. */
+/** The app's version of `@/data/app-extras`: a Settings item, and sign-out that fits the mode. */
 
 export type { ExtraMenuItem };
 
@@ -11,9 +11,9 @@ export function useExtraMenuItems(): ExtraMenuItem[] {
   const navigate = useNavigate();
   return [
     {
-      label: "Storage & backup",
-      icon: <i className="ri-database-2-line text-[15px]" aria-hidden />,
-      onSelect: () => void navigate("/storage"),
+      label: "Settings",
+      icon: <i className="ri-settings-3-line text-[15px]" aria-hidden />,
+      onSelect: () => void navigate("/settings"),
     },
   ];
 }

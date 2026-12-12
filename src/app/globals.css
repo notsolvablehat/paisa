@@ -202,3 +202,29 @@ html:root[data-theme="dark"] {
     font-size: max(16px, 1em) !important;
   }
 }
+
+/* Swipe actions on table rows (hooks/use-row-swipe.ts), phones only: the row's content slides
+   and the action's name shows in the space it leaves. */
+@media (max-width: 620px) {
+  tr[data-row-key] { touch-action: pan-y; }
+  table tbody tr[data-row-key][data-swipe] { --row-fill: var(--p-surface2); overflow: hidden; }
+  table tbody tr[data-row-key][data-swipe="left"][data-swipe-ready] { --row-fill: var(--p-warnTint); }
+  table tbody tr[data-row-key][data-swipe="right"][data-swipe-ready] { --row-fill: var(--p-accentTint); }
+  tr[data-row-key][data-swipe] > td { transform: translateX(var(--swipe-x, 0)); }
+  tr[data-row-key][data-swipe]::before {
+    content: attr(data-swipe-label);
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--p-fg3);
+  }
+  tr[data-row-key][data-swipe="left"]::before { right: 0; }
+  tr[data-row-key][data-swipe="right"]::before { left: 0; }
+  tr[data-row-key][data-swipe="left"][data-swipe-ready]::before { color: var(--p-warn); }
+  tr[data-row-key][data-swipe="right"][data-swipe-ready]::before { color: var(--p-accent); }
+}

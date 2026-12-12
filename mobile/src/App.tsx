@@ -12,6 +12,14 @@ import { SignInScreen, SignUpScreen } from "./screens/auth";
 import { StorageScreen } from "./screens/storage";
 import { UploadScreen } from "./screens/upload";
 import { WelcomeScreen } from "./screens/welcome";
+import { PullToRefresh } from "./pull-to-refresh";
+import { TabBar } from "./tab-bar";
+import { WidgetSync } from "./widget";
+import { LockGate } from "./lock";
+import { NotificationsPage } from "./notifications/inbox";
+import { NotificationSync } from "./notifications/sync";
+import { SettingsScreen } from "./screens/settings";
+import { useUnread } from "./settings-store";
 
 const Loading = () => (
   <div className="grid min-h-dvh place-items-center bg-(--p-bg)">
@@ -31,6 +39,7 @@ function Start() {
 /** The signed-in pages: paisa's header, dialogs and data, exactly as on the website. */
 function AppLayout() {
   const { mode, token, user, pending } = useApp();
+  const unread = useUnread();
   const { hash } = useLocation();
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -39,6 +48,10 @@ function AppLayout() {
   return (
     <AppFrame user={mode === "local" ? LOCAL_USER : (user ?? { name: "You", email: "" })}>
       <Outlet />
+      <PullToRefresh local={mode === "local"} />
+      <WidgetSync />
+      <NotificationSync />
+      <TabBar unread={unread} />
     </AppFrame>
   );
 }
@@ -67,6 +80,7 @@ export function App() {
   }, [navigate]);
   if (!ready) return <Loading />;
   return (
+    <LockGate>
     <Routes>
       <Route path="/" element={<Start />} />
       <Route path="/welcome" element={<WelcomeScreen />} />
@@ -75,12 +89,15 @@ export function App() {
       <Route path="/import" element={<ImportScreen />} />
       <Route path="/upload" element={<UploadScreen />} />
       <Route path="/storage" element={<StorageScreen />} />
+      <Route path="/settings" element={<SettingsScreen />} />
       <Route element={<AppLayout />}>
         <Route path={APP_HOME} element={<Dashboard />} />
         <Route path="/transactions" element={<Page><TransactionsPage /></Page>} />
         <Route path="/reminders" element={<Page><RemindersPage /></Page>} />
+        <Route path="/notifications" element={<NotificationsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </LockGate>
   );
 }

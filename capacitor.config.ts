@@ -9,6 +9,7 @@ const config: CapacitorConfig = {
   android: { path: "mobile/android" },
   plugins: {
     SplashScreen: { launchShowDuration: 600, backgroundColor: "#111210", showSpinner: false },
+    LocalNotifications: { smallIcon: "ic_stat_paisa", iconColor: "#E8532F" },
     Keyboard: { resize: KeyboardResize.Native },
   },
 };

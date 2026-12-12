@@ -1,10 +1,13 @@
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { Keyboard } from "@capacitor/keyboard";
+import { LocalNotifications } from "@capacitor/local-notifications";
 import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 import type { NavigateFunction } from "react-router";
 import { APP_HOME } from "@/lib/site";
+import { useUI } from "@/stores/ui";
+import { useApp } from "./state";
 
 let done = false;
 
@@ -37,6 +40,34 @@ export async function setupNative(navigate: NavigateFunction) {
   };
   syncStatusBar();
   new MutationObserver(syncStatusBar).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  // Home-screen shortcuts and the widget's + button: paisa://add/spend or paisa://add/income.
+  const openAdd = async (url: string | undefined) => {
+    const m = url?.match(/^paisa:\/\/add\/(spend|income)/);
+    if (!m) return;
+    if (!useApp.getState().ready) {
+      await new Promise<void>((resolve) => {
+        const stop = useApp.subscribe((s) => {
+          if (s.ready) {
+            stop();
+            resolve();
+          }
+        });
+      });
+    }
+    const { mode, token } = useApp.getState();
+    if (!(mode === "local" || (mode === "remote" && token))) return; // not set up yet: the intro shows
+    if (window.location.pathname !== APP_HOME) void navigate(APP_HOME);
+    useUI.getState().openModal(m[1] === "income" ? "Income" : "Spend");
+  };
+  // Tapping a reminder opens what it's about.
+  await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
+    const route = (notification.extra as { route?: string } | undefined)?.route;
+    if (route === "add:spend") void openAdd("paisa://add/spend");
+    else if (route) void navigate(route);
+  });
+  await CapApp.addListener("appUrlOpen", ({ url }) => void openAdd(url));
+  void CapApp.getLaunchUrl().then((launch) => openAdd(launch?.url));
 
   await Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => undefined);
   await SplashScreen.hide();

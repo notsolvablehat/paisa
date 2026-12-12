@@ -28,7 +28,7 @@ import { Kbd, Logo } from "./primitives";
 
 export type Page = "overview" | "transactions" | "reminders";
 
-const NAV: { page: Page; href: string; label: string; icon: string }[] = [
+export const NAV: { page: Page; href: string; label: string; icon: string }[] = [
   {
     page: "overview",
     href: APP_HOME,
@@ -293,7 +293,8 @@ export function Header({
         <div className="flex-1" />
         {userMenu(mobileMenu)}
       </div>
-      <div className="flex justify-center border-t border-(--p-line) py-1.5 md:hidden">
+      {/* The Android app hides this row and shows a bottom tab bar instead (mobile/src/tab-bar.tsx). */}
+      <div data-page-tabs className="flex justify-center border-t border-(--p-line) py-1.5 md:hidden">
         {nav(true)}
       </div>
     </header>

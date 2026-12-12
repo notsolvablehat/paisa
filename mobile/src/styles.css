@@ -50,8 +50,54 @@ textarea,
 header.sticky {
   top: env(safe-area-inset-top, 0px);
 }
+/* The tab dock (tab-bar.tsx) replaces the header's row of page tabs and the floating add button. */
+[data-page-tabs],
 button[aria-label="Add"].fixed {
-  bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  display: none !important;
+}
+
+/* Tab dock: the ring draws itself around the tab you tap, swinging in from a quarter turn back,
+   then its dot pops in; the tab's icon gives a little bounce. Pressing the add button squeezes it. */
+.tab-ring {
+  transform-origin: 50% 50%;
+  animation: tab-ring-swing 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+.tab-ring-arc {
+  stroke-dasharray: 528 176;
+  animation: tab-ring-draw 520ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.tab-ring-dot {
+  transform-origin: 207px 49px;
+  animation: tab-ring-dot 260ms 380ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.tab-pop {
+  animation: tab-pop 380ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.tab-press:active {
+  transform: scale(0.9);
+}
+.tab-press {
+  transition: transform 120ms ease-out;
+}
+@keyframes tab-ring-swing {
+  from { transform: rotate(-90deg); }
+  to { transform: rotate(0deg); }
+}
+@keyframes tab-ring-draw {
+  from { stroke-dasharray: 0 704; }
+  to { stroke-dasharray: 528 176; }
+}
+@keyframes tab-ring-dot {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes tab-pop {
+  0% { transform: scale(0.82); }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-ring, .tab-ring-arc, .tab-ring-dot, .tab-pop { animation: none; }
 }
 /* A solid strip behind the status bar, so content scrolling under it stays readable. */
 body::before {

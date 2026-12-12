@@ -9,7 +9,7 @@ export function Screen({
 }: {
   title: string;
   subtitle: string;
-  back?: string;
+  back?: string | -1;
   children: React.ReactNode;
 }) {
   return (

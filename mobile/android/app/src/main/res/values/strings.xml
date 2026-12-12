@@ -4,4 +4,8 @@
     <string name="title_activity_main">paisa</string>
     <string name="package_name">in.mohammedyaseenagha.paisa</string>
     <string name="custom_url_scheme">in.mohammedyaseenagha.paisa</string>
+    <string name="shortcut_spend">Add spend</string>
+    <string name="shortcut_income">Add income</string>
+    <string name="widget_label">Safe to spend today</string>
+    <string name="widget_description">What you can spend today, with a button to add a spend</string>
 </resources>
