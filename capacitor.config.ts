@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   webDir: "mobile/dist",
   android: { path: "mobile/android" },
   plugins: {
-    SplashScreen: { launchShowDuration: 600, backgroundColor: "#f6f6f5", showSpinner: false },
+    SplashScreen: { launchShowDuration: 600, backgroundColor: "#111210", showSpinner: false },
     Keyboard: { resize: KeyboardResize.Body },
   },
 };

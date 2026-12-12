@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  paisa's ring mark (src/app/icon.svg), drawn on the 108dp adaptive-icon canvas.
+  The 256-unit artwork is scaled to fit inside the 66dp safe zone that every icon shape keeps.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.32"
+        android:scaleY="0.32"
+        android:translateX="13.04"
+        android:translateY="13.04">
+        <!-- Faint full ring -->
+        <path
+            android:pathData="M58,128 A70,70 0 1,1 198,128 A70,70 0 1,1 58,128 Z"
+            android:strokeColor="#F4F2EC"
+            android:strokeAlpha="0.14"
+            android:strokeWidth="22" />
+        <!-- Orange three-quarter arc, 3 o'clock round to 12 o'clock -->
+        <path
+            android:pathData="M198,128 A70,70 0 1,1 128,58"
+            android:strokeColor="#E8532F"
+            android:strokeLineCap="round"
+            android:strokeWidth="22" />
+        <!-- Dot in the gap -->
+        <path
+            android:pathData="M166.5,78.5 A11,11 0 1,1 188.5,78.5 A11,11 0 1,1 166.5,78.5 Z"
+            android:fillColor="#F4F2EC" />
+    </group>
+</vector>
