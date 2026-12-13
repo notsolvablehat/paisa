@@ -1,5 +1,5 @@
 import { Logo } from "@/components/dashboard/primitives";
-import { Wordmark } from "@/components/brand/wordmark";
+import { Copyright } from "@/components/brand/copyright";
 
 /**
  * Backdrop for sign-in / sign-up: concentric rings, soft colour blobs and
@@ -45,8 +45,9 @@ export function AuthShell({
       </main>
 
       <footer className="absolute inset-x-0 bottom-6 text-center text-[13px] text-(--p-fg3)">
-        © <Wordmark className="text-[13px] text-(--p-fg2)" /> · your numbers
-        stay private
+        <span className="inline-flex items-center gap-1.5">
+          <Copyright /> · your numbers stay private
+        </span>
       </footer>
     </div>
   );

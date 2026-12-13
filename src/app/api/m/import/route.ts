@@ -14,6 +14,9 @@ const MAX_BYTES = 25 * 1024 * 1024;
  */
 export async function POST(req: NextRequest) {
   try {
+    // Only the app calls this, with its bearer token. A session cookie alone isn't enough, so no
+    // other page can ride a signed-in browser into this (deleting or replacing everything, no password).
+    if (!/^Bearer\s/i.test(req.headers.get("authorization") ?? "")) throw new UnauthorizedError();
     const userId = await requireUserId();
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) {
       return NextResponse.json({ ok: false, error: "That backup is too large." }, { status: 413 });

@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { addMonths, addMonthsToDate, daysInMonth, diffDays, todayISO } from "./dates";
 import {
+  beforeStart,
   billRows,
   billsSummary,
+  budgetNotes,
   buildChart,
+  categoryForName,
   categoryRows,
   computeSummary,
+  dailyOver,
   goalDueThisMonth,
   goalReadyBy,
   relativeDue,
@@ -131,6 +135,41 @@ describe("safe to spend", () => {
     expect(s.free).toBe(P(62400 - 38000));
   });
 
+  it("takes today's own spends off today's number", () => {
+    const d = fixture();
+    // 600 spent today (not a bill): today's share stays 686, minus 600.
+    const s = computeSummary({ ...d, transactions: [...d.transactions, { id: "x", categoryId: "food", amount: P(600), note: "", date: "2026-11-11", billId: null }] });
+    expect(s.allowance).toBe(P(686));
+    expect(s.todayDaySpent).toBe(P(600));
+    expect(s.safe).toBe(P(86));
+    expect(s.overToday).toBe(0);
+    // 1,000 spent today: nothing left, 314 over.
+    const over = computeSummary({ ...d, transactions: [...d.transactions, { id: "x", categoryId: "food", amount: P(1000), note: "", date: "2026-11-11", billId: null }] });
+    expect(over.safe).toBe(0);
+    expect(over.overToday).toBe(P(314));
+  });
+
+  it("doesn't count a bill paid today against today", () => {
+    const d = fixture();
+    // The 180 bill gets paid today: it leaves bills due and becomes a spend; today's number doesn't move.
+    const paid = { ...d, bills: d.bills.map((b) => (b.amount === P(180) ? { ...b, paid: true } : b)) };
+    const s = computeSummary({ ...paid, transactions: [...d.transactions, { id: "x", categoryId: "food", amount: P(180), note: "", date: "2026-11-11", billId: "b" }] });
+    expect(s.safe).toBe(P(686));
+  });
+
+  it("counts money put towards goals against the month", () => {
+    const d = fixture();
+    const g = d.goals[0]!;
+    // 200 of the 465 monthly assigned: still 465 for goals in total, so no change.
+    const part = computeSummary({ ...d, goals: [{ ...g, assigned: g.assigned + P(200), contributedInMonth: P(200) }] });
+    expect(part.goalsTotal).toBe(P(465));
+    expect(part.safe).toBe(P(686));
+    // 2,465 assigned, 2,000 beyond the monthly amount: it comes off the month. floor((15794 − 1600 − 2465) / 20) = 586
+    const more = computeSummary({ ...d, goals: [{ ...g, assigned: g.assigned + P(2465), contributedInMonth: P(2465) }] });
+    expect(more.goalsTotal).toBe(P(2465));
+    expect(more.safe).toBe(P(586));
+  });
+
   it("leaves paused goals out of safe to spend", () => {
     const d = fixture();
     const s = computeSummary({ ...d, goals: d.goals.map((g) => ({ ...g, paused: true })) });
@@ -187,6 +226,51 @@ describe("categories", () => {
     const food = rows.find((r) => r.id === "food")!;
     expect(food.over).toBe(true);
     expect(food.pct).toBe(100);
+  });
+});
+
+describe("budget notes", () => {
+  it("mentions a daily overspend, only in the current month", () => {
+    const d = fixture({
+      transactions: [{ id: "t", categoryId: "travel", amount: P(1500), note: "", date: "2026-11-11", billId: null }],
+    });
+    const s = computeSummary(d);
+    expect(dailyOver(s, d.settings.dailyBudget)).toBe(P(500));
+    expect(budgetNotes(s, [], 0, fmt, d.settings.dailyBudget)).toEqual(["Today is ₹500 over your ₹1,000 daily budget."]);
+    expect(budgetNotes(s, [], 0, fmt, 0)).toEqual([]);
+    const past = computeSummary({ ...d, today: "2026-12-02" });
+    expect(dailyOver(past, d.settings.dailyBudget)).toBe(0);
+  });
+  it("says day or days to go", () => {
+    const d = fixture({
+      today: "2026-11-30",
+      transactions: [{ id: "t", categoryId: "food", amount: P(2800), note: "", date: "2026-11-02", billId: null }],
+    });
+    const s = computeSummary(d);
+    expect(budgetNotes(s, categoryRows(d.categories, d.transactions), 0, fmt)).toEqual([
+      "Food is at 93% of its budget with 1 day to go.",
+    ]);
+  });
+});
+
+describe("reminder category from its name", () => {
+  const cats = fixture().categories;
+  it("matches a category by name or as a whole word", () => {
+    expect(categoryForName("Rent", cats)).toBe("rent");
+    expect(categoryForName("  house RENT ", cats)).toBe("rent");
+    expect(categoryForName("Rental car", cats)).toBeUndefined();
+    expect(categoryForName("Car insurance", cats)).toBeUndefined();
+    expect(categoryForName("", cats)).toBeUndefined();
+  });
+});
+
+describe("before the person started", () => {
+  it("is only a past month before the start month", () => {
+    const base = { today: "2026-12-13", startedOn: "2026-12-03" };
+    expect(beforeStart({ ...base, month: "2026-11" })).toBe(true);
+    expect(beforeStart({ ...base, month: "2026-12" })).toBe(false);
+    expect(beforeStart({ ...base, month: "2026-11", startedOn: "2026-11-20" })).toBe(false);
+    expect(beforeStart({ ...base, month: "2026-11", startedOn: undefined })).toBe(false);
   });
 });
 

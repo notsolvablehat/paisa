@@ -185,6 +185,8 @@ html:root[data-theme="dark"] {
   .list-table td[data-label="Actions"] { flex: none; margin-left: auto; }
   .list-table td[data-label="Actions"] button { min-width: 36px; min-height: 36px; }
   .list-table th[data-key="actions"] { display: none; }
+  /* The sort strip wraps rather than scrolling sideways, so the last control ("Amount") isn't cut to "A". */
+  .list-table thead tr { flex-wrap: wrap !important; overflow-x: visible !important; }
 }
 
 /* Tour targets scroll clear of the sticky header (desktop 68px; phones 57px bar + 48px nav row). */

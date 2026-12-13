@@ -11,7 +11,8 @@ import { motionTokens as M } from "@/components/arc/motion-tokens";
 import { cn } from "@/lib/utils";
 
 /**
- * Small animated pictures of what paisa does (safe-to-spend, quick add, bills, goals).
+ * Small animated pictures of what paisa does (safe-to-spend, quick add, bills, goals, budgets).
+ * They share one sample month: ₹1,250 safe today, 24 days left, rent ₹7,000, a ₹30,000 phone goal.
  * Used by the welcome cards and the landing page. Each plays once on mount;
  * pass `reduced` to show the end state without motion.
  */
@@ -134,7 +135,17 @@ export function AddArt({ reduced }: { reduced: boolean }) {
   const toast = useAfter(1750, reduced);
   return (
     <div className="relative flex w-[264px] flex-col gap-2">
-      <div className="flex items-center gap-1 self-start">
+      {/* Keyboards: Ctrl K. Touch screens (no hover): the + button. */}
+      <motion.span
+        animate={
+          pressed && !reduced ? { scale: [1, 0.86, 1] } : undefined
+        }
+        transition={{ duration: 0.28 }}
+        className="hidden size-7 place-items-center self-start rounded-full bg-(--p-primary) text-(--p-onPrimary) shadow-(--p-shadow-raised) [@media(hover:none)]:grid"
+      >
+        <i className="ri-add-line text-[16px]" />
+      </motion.span>
+      <div className="flex items-center gap-1 self-start [@media(hover:none)]:hidden">
         {["Ctrl", "K"].map((k) => (
           <motion.span
             key={k}
@@ -298,6 +309,71 @@ export function GoalArt({ reduced }: { reduced: boolean }) {
             ₹{free.toLocaleString("en-IN")}
           </div>
         </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/** A category budget nearing its limit, and the early warning paisa shows for it. */
+export function BudgetArt({ reduced }: { reduced: boolean }) {
+  const warn = useAfter(1150, reduced);
+  const rows = [
+    { name: "Food", dot: "#DE7139", spent: "₹4,300", of: "₹5,000", pct: 86, hot: true },
+    { name: "Transport", dot: "#3B82C4", spent: "₹1,200", of: "₹3,000", pct: 40, hot: false },
+  ];
+  return (
+    <div className="flex w-[264px] flex-col gap-2">
+      <motion.div
+        {...rise(reduced, 0.05)}
+        className={cn(card, "flex flex-col gap-2.5 px-3 py-2.5")}
+      >
+        {rows.map((r, k) => (
+          <div key={r.name}>
+            <div className="flex items-baseline justify-between text-[12px]">
+              <span className="flex items-center gap-1.5 font-medium">
+                <span
+                  className="size-1.5 rounded-full"
+                  style={{ background: r.dot }}
+                />
+                {r.name}
+              </span>
+              <span className="text-[11px] text-(--p-fg3) tabular-nums">
+                <span
+                  className={cn(
+                    "font-medium transition-colors duration-300",
+                    r.hot && warn ? "text-(--p-warn)" : "text-(--p-ink)",
+                  )}
+                >
+                  {r.spent}
+                </span>{" "}
+                of {r.of}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-(--p-track)">
+              <motion.div
+                className={cn(
+                  "h-full rounded-full transition-colors duration-300",
+                  r.hot && warn ? "bg-(--p-warn)" : "bg-(--p-ink)",
+                )}
+                initial={reduced ? false : { width: 0 }}
+                animate={{ width: `${r.pct}%` }}
+                transition={{ ...enter, duration: 0.9, delay: 0.2 + k * 0.12 }}
+                style={reduced ? { width: `${r.pct}%` } : undefined}
+              />
+            </div>
+          </div>
+        ))}
+      </motion.div>
+      <motion.div
+        initial={reduced ? false : { opacity: 0, y: 8, scale: 0.97 }}
+        animate={warn ? { opacity: 1, y: 0, scale: 1 } : undefined}
+        transition={M.spring.smooth}
+        className="flex items-center gap-2 rounded-[10px] border border-(--p-warnLine) bg-(--p-warnTint) px-3 py-2 text-[11.5px] text-(--p-warn)"
+      >
+        <i className="ri-alarm-warning-line text-[14px]" />
+        <span>
+          <span className="font-medium">Food is at 86%</span> with 24 days to go
+        </span>
       </motion.div>
     </div>
   );

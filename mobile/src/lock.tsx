@@ -38,7 +38,8 @@ export async function verify(reason: string): Promise<{ ok: true } | { ok: false
 export function LockGate({ children }: { children: React.ReactNode }) {
   const { loaded, load, lock } = useSettings();
   // Locked at launch only if the lock was already on; turning it on in Settings doesn't lock you out.
-  const [locked, setLocked] = useState(false);
+  // Null until the saved setting is read, so the app isn't drawn (even for a frame) before the lock.
+  const [locked, setLocked] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const awayAt = useRef<number | null>(null);
   const asking = useRef(false);
@@ -71,7 +72,7 @@ export function LockGate({ children }: { children: React.ReactNode }) {
     return () => void sub.then((h) => h.remove());
   }, []);
 
-  if (!loaded) return null;
+  if (!loaded || locked === null) return null;
   return (
     <>
       {children}

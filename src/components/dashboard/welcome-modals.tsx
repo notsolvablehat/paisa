@@ -12,6 +12,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { motionTokens as M } from "@/components/arc/motion-tokens";
 import { APP_HOME } from "@/lib/site";
 import { useUI } from "@/stores/ui";
+import { KeyHint } from "./primitives";
 import { queueProductTour, startProductTour } from "./product-tour";
 import {
   AddArt,
@@ -41,7 +42,7 @@ const enter: Transition = {
 
 type Slide = {
   title: string;
-  body: string;
+  body: React.ReactNode;
   Art: (p: { reduced: boolean }) => React.ReactNode;
 };
 
@@ -53,7 +54,16 @@ const SLIDES: Slide[] = [
   },
   {
     title: "Log a spend in two seconds",
-    body: "Press Ctrl/⌘ K on any page, type the amount and pick a category. Income, goal top-ups and bill reminders go in the same box.",
+    body: (
+      <>
+        <KeyHint
+          keys="Press Ctrl/⌘ K on any page,"
+          touch="Tap + on any page,"
+        />{" "}
+        type the amount and pick a category. Income, goal top-ups and bill
+        reminders go in the same box.
+      </>
+    ),
     Art: AddArt,
   },
   {

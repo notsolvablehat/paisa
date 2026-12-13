@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/legal-page";
-import { DeleteAccountForm } from "./delete-account-form";
+import { DeleteAccountForm, ExportFirst } from "./delete-account-form";
 
 export const metadata: Metadata = {
   title: "Delete your account",
@@ -17,7 +17,7 @@ export default function DeleteAccountPage() {
         straight away: your spends, income, bills, goals, categories, budgets and sign-ins. This can&apos;t be undone.
         Copies may stay in the database provider&apos;s backups for a short time before they expire.
       </p>
-      <p>Want a copy first? In the Android app, Settings › Storage &amp; backup › Export a backup saves everything to a file.</p>
+      <ExportFirst />
 
       <h2>In the Android app</h2>
       <ol>

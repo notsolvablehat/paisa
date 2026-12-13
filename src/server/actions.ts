@@ -22,6 +22,12 @@ export async function deleteSpend(input: MutationInput<"deleteSpend">) {
 export async function addIncome(input: MutationInput<"addIncome">) {
   return serveMutation("addIncome", input);
 }
+export async function updateIncome(input: MutationInput<"updateIncome">) {
+  return serveMutation("updateIncome", input);
+}
+export async function deleteIncome(input: MutationInput<"deleteIncome">) {
+  return serveMutation("deleteIncome", input);
+}
 export async function createGoal(input: MutationInput<"createGoal">) {
   return serveMutation("createGoal", input);
 }

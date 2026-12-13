@@ -1,4 +1,5 @@
-import { PGlite } from "@electric-sql/pglite";
+import { IdbFs, PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from "@/db/schema";
 import type { Db } from "@/core/db";
@@ -30,13 +31,40 @@ export function localDb(): Promise<Db> {
 }
 
 async function open(): Promise<Db> {
-  const client = await PGlite.create("idb://paisa", { relaxedDurability: true });
+  // Same storage as "idb://paisa" (IndexedDB "/pglite/paisa"), with the background save made safe.
+  const client = await PGlite.create({ fs: keepSaving(new IdbFs("paisa")), relaxedDurability: true });
   await migrate(client);
   await client.query(
     `insert into "user" (id, name, email) values ($1, 'You', 'you@this-phone') on conflict (id) do nothing`,
     [LOCAL_USER_ID],
   );
   return drizzle(client, { schema, casing: "snake_case" }) as unknown as Db;
+}
+
+/**
+ * With relaxedDurability, PGlite copies its files to IndexedDB in the background after each query and
+ * doesn't wait for (or catch) that copy. When Postgres removes a file while the copy is listing them
+ * (a temporary file, a recycled WAL segment), the copy fails with ENOENT ("ErrnoError 44"), uncaught.
+ * It happened right after the database was first created. Here a failed copy simply runs again: it
+ * lists the files afresh, so the next attempt goes through.
+ */
+function keepSaving(fs: IdbFs): IdbFs {
+  const save = fs.syncToFs.bind(fs);
+  fs.syncToFs = async (relaxed?: boolean) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await save(relaxed);
+      } catch (err) {
+        if (attempt >= 4) {
+          // Nothing is lost from the running app; the next change saves everything again.
+          console.warn("Couldn't save the phone's database this time; it saves again with the next change.", err);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 40 * attempt));
+      }
+    }
+  };
+  return fs;
 }
 
 async function migrate(client: PGlite) {
@@ -70,4 +98,18 @@ export async function clearLocalData() {
     { replace: true },
   );
   await provisionNewUser(db, LOCAL_USER_ID);
+}
+
+/**
+ * Gives the phone's user their settings row and default categories (as the first overview would)
+ * and returns the monthly budget in paise: 0 until one is set. Used by onboarding's budget step.
+ */
+export async function localMonthlyBudget(): Promise<number> {
+  const db = await localDb();
+  await provisionNewUser(db, LOCAL_USER_ID);
+  const [row] = await db
+    .select({ budget: schema.settings.monthlyBudget })
+    .from(schema.settings)
+    .where(eq(schema.settings.userId, LOCAL_USER_ID));
+  return row?.budget ?? 0;
 }

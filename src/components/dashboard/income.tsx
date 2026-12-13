@@ -1,17 +1,35 @@
 "use client";
 
 import { Button } from "@/components/arc/button/button";
+import { Tooltip } from "@/components/arc/tooltip/tooltip";
+import { useDeleteIncome } from "@/hooks/use-delete-income";
 import { LineChart } from "@/components/arc/line-chart/line-chart";
 import { MONTHS_LONG, MONTHS_SHORT, dayMonth, parseISO } from "@/lib/dates";
 import { INCOME_SOURCES, SOURCE_META } from "@/lib/constants";
 import { incomeBySourceForMonth } from "@/lib/finance";
 import { formatINR, formatTotalINR } from "@/lib/money";
-import type { DashboardData } from "@/lib/types";
+import type { DashboardData, Income } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { useUI } from "@/stores/ui";
+import { HelpTip } from "./help-tip";
 import { Chip, EmptyState, Panel, SectionHeader } from "./primitives";
+
+/** Opens Quick add on an income entry, like editing a spend. */
+export function editIncomePrefill(
+  r: Pick<Income, "id" | "amount" | "source" | "note" | "date">,
+) {
+  return {
+    editIncomeId: r.id,
+    amount: r.amount,
+    source: r.source,
+    note: r.note,
+    date: r.date,
+  };
+}
 
 export function IncomeSection({ data }: { data: DashboardData }) {
   const openModal = useUI((s) => s.openModal);
+  const onDelete = useDeleteIncome();
   const legend = incomeBySourceForMonth(data);
   const total = legend.reduce((a, l) => a + l.amount, 0);
   const hist = data.history.incomeBySource;
@@ -23,6 +41,7 @@ export function IncomeSection({ data }: { data: DashboardData }) {
     <section aria-label="Income">
       <SectionHeader
         title="Income"
+        help={<HelpTip topic="income" />}
         right={
           <Button
             size="sm"
@@ -100,13 +119,21 @@ export function IncomeSection({ data }: { data: DashboardData }) {
             {data.recentIncome.map((r) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 border-b border-(--p-line) py-3 last:border-0"
+                className="group grid grid-cols-[52px_minmax(0,1fr)_auto_auto] items-center gap-x-3 border-b border-(--p-line) py-3 last:border-0"
               >
                 <span className="text-xs text-(--p-fg3)">
                   {dayMonth(r.date)}
                 </span>
                 <div className="min-w-0">
-                  <div className="truncate text-sm">{r.note || r.source}</div>
+                  {/* No note: say so rather than repeat the source shown in the chip. */}
+                  <div
+                    className={cn(
+                      "truncate text-sm",
+                      !r.note && "text-(--p-fg3)",
+                    )}
+                  >
+                    {r.note || "No note"}
+                  </div>
                   <Chip color={SOURCE_META[r.source].color} className="mt-1">
                     {r.source}
                   </Chip>
@@ -114,6 +141,31 @@ export function IncomeSection({ data }: { data: DashboardData }) {
                 <span className="font-medium text-(--p-pos)">
                   +{formatINR(r.amount)}
                 </span>
+                <div className="-mr-1.5 flex justify-end gap-0.5 transition-opacity [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100">
+                  <Tooltip content="Edit">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${r.note || r.source} income`}
+                      onClick={() => openModal("Income", editIncomePrefill(r))}
+                      className="grid size-9 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-ink) sm:size-8"
+                    >
+                      <i className="ri-pencil-line text-[15px]" aria-hidden />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Delete">
+                    <button
+                      type="button"
+                      aria-label={`Delete ${r.note || r.source} income`}
+                      onClick={() => onDelete(r.id)}
+                      className="grid size-9 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-warn) sm:size-8"
+                    >
+                      <i
+                        className="ri-delete-bin-6-line text-[15px]"
+                        aria-hidden
+                      />
+                    </button>
+                  </Tooltip>
+                </div>
               </li>
             ))}
           </ul>

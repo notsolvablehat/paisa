@@ -34,6 +34,9 @@ async function runLocal<N extends MutationName>(name: N, input: unknown): Promis
     if (!r.ok) return r;
     if (!r.steps.length) return { ok: true, data: r.data };
     const token = crypto.randomUUID();
+    // Forget expired entries as new ones arrive, so the list stays small however long the app is open.
+    const now = Date.now();
+    for (const [k, v] of pendingUndo) if (now > v.until) pendingUndo.delete(k);
     pendingUndo.set(token, { steps: r.steps, until: Date.now() + UNDO_MS });
     return { ok: true, data: r.data, undo: token };
   } catch (err) {
@@ -72,6 +75,8 @@ export const addSpend = call("addSpend");
 export const updateSpend = call("updateSpend");
 export const deleteSpend = call("deleteSpend");
 export const addIncome = call("addIncome");
+export const updateIncome = call("updateIncome");
+export const deleteIncome = call("deleteIncome");
 export const createGoal = call("createGoal");
 export const contributeToGoal = call("contributeToGoal");
 export const setGoalPaused = call("setGoalPaused");

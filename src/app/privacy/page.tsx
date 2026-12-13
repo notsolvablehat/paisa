@@ -37,12 +37,14 @@ export default function PrivacyPage() {
         <li>your sign-in sessions, with the IP address and device type each one came from, to keep your account secure.</li>
       </ul>
       <p>This is used only to run paisa for you: to show your numbers, sync them between your devices and keep your account safe.</p>
+      <p><strong>Messages you send us.</strong> If you use the contact form, paisa keeps your name, email and message so it can reply. They&apos;re deleted with your account, or on request.</p>
 
       <h2>Who else handles it</h2>
-      <p>paisa runs on two hosting providers, which process data only to provide their service to paisa:</p>
+      <p>paisa uses these providers, which process data only to provide their service to paisa:</p>
       <ul>
         <li><strong>Vercel</strong> hosts the website and servers, and keeps short-lived request logs.</li>
         <li><strong>Neon</strong> hosts the database where account data is stored.</li>
+        <li><strong>Resend</strong> sends the password-reset emails you ask for. It receives your email address and the email itself, nothing else.</li>
       </ul>
       <p>Nobody else receives your data, unless the law requires it.</p>
 
@@ -72,8 +74,14 @@ export default function PrivacyPage() {
 
       <h2>Contact</h2>
       <p>
-        Questions about your data:{" "}
-        {CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a> : "the email address on paisa's Google Play listing"}.
+        Questions about your data? Write on the <Link href="/contact">contact page</Link> (or Settings › Contact
+        in the app)
+        {CONTACT_EMAIL ? (
+          <>
+            , or email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+          </>
+        ) : null}
+        .
       </p>
     </LegalPage>
   );

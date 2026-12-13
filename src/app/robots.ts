@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
 
 /** Public pages are open to every crawler, AI assistants included; the signed-in app and API are not. */
-const PRIVATE = ["/overview", "/transactions", "/reminders", "/api/"];
+const PRIVATE = ["/overview", "/transactions", "/reminders", "/messages", "/api/"];
 const AI_BOTS = [
   "GPTBot",
   "OAI-SearchBot",

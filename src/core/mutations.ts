@@ -141,6 +141,49 @@ const addIncome = mutation(incomeInput, async (ctx, d) => {
     ctx.undo({ op: "del", table: "bill", ids: bills.map((b) => b.id) });
   });
 });
+const updateIncomeInput = z.object({ id, amount: paise, source: z.enum(INCOME_SOURCES), note, date: isoDate });
+/**
+ * Fixes an income entry: amount, source, note or date. A loan stays a loan (and nothing becomes one
+ * here): its repayment reminders were set up when it was added.
+ */
+const updateIncome = mutation(updateIncomeInput, async (ctx, d) => {
+  const { db, userId } = ctx;
+  await db.transaction(async (tx) => {
+    const prev = assertFound(
+      await tx
+        .select({ amount: income.amount, source: income.source, note: income.note, receivedOn: income.receivedOn })
+        .from(income)
+        .where(and(eq(income.id, d.id), eq(income.userId, userId)))
+        .for("update"),
+      "income",
+    );
+    if ((prev.source === "Loan") !== (d.source === "Loan"))
+      throw new UserError(
+        prev.source === "Loan"
+          ? "A loan can't change to another source. Delete it and add the income again."
+          : "To add a loan, add it as new income so its repayments are set up.",
+      );
+    await tx
+      .update(income)
+      .set({ amount: d.amount, source: d.source, note: d.note, receivedOn: d.date })
+      .where(and(eq(income.id, d.id), eq(income.userId, userId)));
+    ctx.undo({ op: "upd", table: "income", id: d.id, set: prev });
+  });
+});
+/** Removes one income entry. A loan's repayment reminders stay: they're separate, and may already be paid. */
+const deleteIncome = mutation(z.object({ id }), async (ctx, d) => {
+  const { db, userId } = ctx;
+  const row = assertFound(
+    await db
+      .delete(income)
+      .where(and(eq(income.id, d.id), eq(income.userId, userId)))
+      .returning(),
+    "income",
+  );
+  // Undo puts back the exact row (same id and timestamps).
+  ctx.undo({ op: "ins", table: "income", rows: [row] });
+  return { source: row.source };
+});
 /* ───────────────────────────── goals ───────────────────────────── */
 
 const goalInput = z
@@ -474,6 +517,8 @@ export const mutations = {
   updateSpend,
   deleteSpend,
   addIncome,
+  updateIncome,
+  deleteIncome,
   createGoal,
   contributeToGoal,
   setGoalPaused,

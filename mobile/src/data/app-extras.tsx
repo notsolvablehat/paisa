@@ -1,7 +1,6 @@
 import { useNavigate } from "react-router";
 import type { ExtraMenuItem } from "../../../src/data/app-extras";
-import { appState } from "../state";
-import { signOut } from "./auth-client";
+import { askToLeave } from "../screens/leave";
 
 /** The app's version of `@/data/app-extras`: a Settings item, and sign-out that fits the mode. */
 
@@ -19,11 +18,14 @@ export function useExtraMenuItems(): ExtraMenuItem[] {
 }
 
 /**
- * Sign out and go back to the start. In phone mode there is no account to leave: this only leaves
- * phone mode. The data stays on the phone, so choosing "Just on this phone" again picks up where it was.
+ * "Sign out" in the avatar menu: opens a sheet that asks first and then does the leaving itself
+ * (screens/leave.tsx). In phone mode there is no account to leave: "Go to start" only leaves phone
+ * mode and the data stays on the phone; the sheet can erase it all instead.
+ *
+ * It rejects straight away on purpose: the menu then simply closes (it waits for the promise, showing
+ * "Signing out", and would cover the sheet), and the header neither navigates nor resets anything.
  */
 export async function signOutAndGetPath(): Promise<string> {
-  if (appState().mode !== "local") await signOut();
-  await appState().update({ mode: null, pending: null });
-  return "/welcome";
+  askToLeave();
+  throw new Error("Sign-out continues in the confirmation sheet");
 }

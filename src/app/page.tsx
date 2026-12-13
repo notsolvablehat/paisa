@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppMark } from "@/components/brand/app-mark";
-import { Wordmark } from "@/components/brand/wordmark";
+import { Copyright } from "@/components/brand/copyright";
 import { Logo } from "@/components/dashboard/primitives";
+import { AndroidSection } from "@/components/landing/android";
 import {
   FeatureArt,
   Formula,
   HeroCard,
   Reveal,
 } from "@/components/landing/motion";
-import { DESCRIPTION, SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+import { PlayBadge } from "@/components/landing/play-badge";
+import {
+  DESCRIPTION,
+  PLAY_URL,
+  SITE_NAME,
+  SITE_URL,
+  TAGLINE,
+} from "@/lib/site";
 
 /**
  * Public landing page (static). Signed-in visitors never see it: the proxy sends them to /overview.
@@ -24,24 +32,40 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const FEATURES = [
+const FEATURES: {
+  art: "add" | "bill" | "goal" | "budget";
+  title: string;
+  body: React.ReactNode;
+}[] = [
   {
-    art: "add" as const,
+    art: "add",
     title: "Log a spend in two seconds",
-    body: "Press Ctrl/⌘ K on any page, type the amount, pick a category. Income, goal top-ups and bill reminders go in the same box.",
+    body: (
+      <>
+        {/* Keyboards get the shortcut; touch screens (no hover) get the button. */}
+        <span className="[@media(hover:none)]:hidden">
+          Press Ctrl/⌘ K on any page
+        </span>
+        <span className="hidden [@media(hover:none)]:inline">
+          Tap the add button on any screen
+        </span>
+        , type the amount, pick a category. Income, goal top-ups and bill
+        reminders go in the same box.
+      </>
+    ),
   },
   {
-    art: "bill" as const,
+    art: "bill",
     title: "Bills that remind you",
     body: "Add rent, a phone plan or a subscription once. Tick it when it's paid: it's logged as a spend and the next due date is set for you.",
   },
   {
-    art: "goal" as const,
+    art: "goal",
     title: "Save without moving money",
     body: "Set money aside for a goal. It stays in your account but isn't counted as free to spend, so today's number already leaves room for it.",
   },
   {
-    art: "safe" as const,
+    art: "budget",
     title: "Budgets that warn you early",
     body: "Category budgets, a daily budget and a hard limit you never want to cross. paisa tells you before you get there, not after.",
   },
@@ -61,7 +85,7 @@ const MORE = [
   {
     icon: "ri-smartphone-line",
     title: "Made for your phone",
-    body: "Works in any browser. Add it to your home screen like an app.",
+    body: "Works in any browser, and there's an Android app that can keep everything on your phone.",
   },
   {
     icon: "ri-moon-line",
@@ -77,7 +101,7 @@ const FAQ = [
   },
   {
     q: "How is “safe to spend today” calculated?",
-    a: "paisa takes what's left of your monthly budget, subtracts bills that are still due this month and the money you plan to put towards goals, then divides the rest by the days left in the month. It's rounded down to the nearest ₹100 so it never suggests more than is actually safe.",
+    a: "paisa takes what's left of your monthly budget, subtracts bills that are still due this month and the money for your goals, then divides the rest by the days left in the month. Whatever you spend today comes off today's number; if you go over, the coming days get a little less. It's rounded down to the rupee so it never suggests more than is actually safe.",
   },
   {
     q: "Does paisa connect to my bank account?",
@@ -85,11 +109,11 @@ const FAQ = [
   },
   {
     q: "Is my data private?",
-    a: "Your numbers are only used to show them back to you. Every request is checked against your own account, and there are no ads or third-party trackers.",
+    a: "Your numbers are only used to show them back to you. Every request is checked against your own account, and there are no ads or third-party trackers. For the most privacy, use the Android app in phone mode: no account, and your data never leaves your phone.",
   },
   {
-    q: "Does it work on my phone?",
-    a: "Yes. paisa works in any modern mobile browser, and you can add it to your home screen so it opens full-screen like an app.",
+    q: "Is there an app?",
+    a: "Yes, paisa is on Android. You can use it without an account, keeping everything on your phone and working offline, or sign in to see the same data on the website. On any other phone, paisa works in the browser and you can add it to your home screen.",
   },
   {
     q: "Is paisa only for India?",
@@ -111,6 +135,7 @@ const jsonLd = {
       browserRequirements: "Requires a modern web browser",
       inLanguage: "en-IN",
       offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
+      sameAs: [PLAY_URL],
       featureList: [
         "Safe-to-spend-today number",
         "Quick add for spends and income",
@@ -119,6 +144,18 @@ const jsonLd = {
         "Category, daily and hard-limit budgets",
         "Spending charts and search",
       ],
+    },
+    {
+      "@type": "MobileApplication",
+      "@id": `${SITE_URL}/#android`,
+      name: SITE_NAME,
+      description:
+        "paisa for Android. Use it with no account in phone mode, where your data stays on your phone and works offline, or sign in to sync with the website.",
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Android",
+      installUrl: PLAY_URL,
+      inLanguage: "en-IN",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "INR" },
     },
     {
       "@type": "WebSite",
@@ -173,6 +210,7 @@ export default function LandingPage() {
             {[
               ["#how", "How it works"],
               ["#features", "Features"],
+              ["#android", "Android app"],
               ["#faq", "FAQ"],
             ].map(([href, label]) => (
               <a
@@ -234,9 +272,15 @@ export default function LandingPage() {
                 See how it works
               </a>
             </Reveal>
-            <Reveal delay={0.32}>
-              <p className="mt-5 text-[13px] text-(--p-fg3)">
-                No bank login needed · works on your phone · ₹ first
+            <Reveal
+              delay={0.32}
+              className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-3"
+            >
+              <PlayBadge height={44} />
+              <p className="text-[13px] leading-[1.5] text-(--p-fg3)">
+                On Android, no account needed.
+                <br />
+                No bank login · ₹ first
               </p>
             </Reveal>
           </div>
@@ -361,6 +405,8 @@ export default function LandingPage() {
           </ul>
         </section>
 
+        <AndroidSection />
+
         {/* Privacy */}
         <section
           aria-labelledby="privacy-title"
@@ -440,29 +486,45 @@ export default function LandingPage() {
               Set a budget in a minute and see today&apos;s number straight
               away.
             </p>
-            <Link href="/sign-up" className={`${primaryCta} mt-8`}>
-              Get started, it&apos;s free
-              <i className="ri-arrow-right-line text-[17px]" aria-hidden />
-            </Link>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/sign-up" className={primaryCta}>
+                Get started, it&apos;s free
+                <i className="ri-arrow-right-line text-[17px]" aria-hidden />
+              </Link>
+              <PlayBadge />
+            </div>
           </Reveal>
         </section>
       </main>
 
       <footer className="border-t border-(--p-line)">
         <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-4 px-5 py-8 text-[13px] text-(--p-fg3) sm:px-8">
-          <span className="flex items-center gap-1.5">
-            © <Wordmark className="text-[13px] text-(--p-fg2)" /> ·{" "}
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Copyright />
+            <span aria-hidden>·</span>
             {TAGLINE.toLowerCase()}
           </span>
-          <nav aria-label="Footer" className="flex gap-5">
+          <nav
+            aria-label="Footer"
+            className="flex flex-wrap gap-x-5 gap-y-2"
+          >
             <Link href="/sign-in" className="hover:text-(--p-ink)">
               Log in
             </Link>
             <Link href="/sign-up" className="hover:text-(--p-ink)">
               Create account
             </Link>
+            <Link href="/contact" className="hover:text-(--p-ink)">
+              Contact
+            </Link>
             <Link href="/privacy" className="hover:text-(--p-ink)">
               Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-(--p-ink)">
+              Terms
+            </Link>
+            <Link href="/delete-account" className="hover:text-(--p-ink)">
+              Delete account
             </Link>
           </nav>
         </div>

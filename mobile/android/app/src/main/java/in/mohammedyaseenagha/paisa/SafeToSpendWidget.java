@@ -12,6 +12,7 @@ import android.widget.RemoteViews;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 import org.json.JSONObject;
 
 /**
@@ -45,7 +46,10 @@ public class SafeToSpendWidget extends AppWidgetProvider {
             String raw = prefs.getString("paisa.widget", null);
             if (raw != null) {
                 JSONObject saved = new JSONObject(raw);
-                String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+                // "day" is paisa's today, which is India's date (APP_TZ in src/lib/dates.ts), not the phone's.
+                SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                iso.setTimeZone(TimeZone.getTimeZone("Asia/Kolkata"));
+                String today = iso.format(new Date());
                 if (today.equals(saved.optString("day"))) {
                     amount = saved.optString("amount", amount);
                     note = saved.optString("note", "");

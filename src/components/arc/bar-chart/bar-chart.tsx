@@ -318,7 +318,9 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Daily
 
   const cursorX = useTransform(() => Math.round(centerOf(frame, cursor.get())) + .5);
   const meanY = useTransform(() => Math.round(height - (mean.get() / scale.get()) * (height - TOP)) + .5);
-  const meanText = useTransform(() => `Avg ${formatValue(Math.round(mean.get()))}`);
+  // The label states the real average at once (paisa fix): rolling it up from ₹0 with the line left it reading "Avg ₹0"
+  // whenever the chart hadn't scrolled into view yet, while the header above already said the real figure.
+  const meanText = `Avg ${formatValue(Math.round(average))}`;
 
   const pointAt = (clientX: number) => {
     const rect = plot.current?.getBoundingClientRect();
@@ -371,7 +373,7 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Daily
       </div>
       <div className={styles.gutter} aria-hidden="true">
         <AnimatePresence initial={false}>{ticks.map(value => <TickLabel key={value} value={value} scale={scale} height={height} avoid={avoid} format={formatValue} />)}</AnimatePresence>
-        {showAverage && <motion.span className={styles.meanLabel} style={{ y: meanY }} initial={false} animate={{ opacity: shown ? 1 : 0 }} transition={reduced ? { duration: 0 } : { duration: duration.standard, delay: .12 }}><motion.span className={styles.tickText}>{meanText}</motion.span></motion.span>}
+        {showAverage && <motion.span className={styles.meanLabel} style={{ y: meanY }} initial={false} animate={{ opacity: shown ? 1 : 0 }} transition={reduced ? { duration: 0 } : { duration: duration.standard, delay: .12 }}><span className={styles.tickText}>{meanText}</span></motion.span>}
       </div>
       <div className={styles.axis} aria-hidden="true">
         <AnimatePresence initial={false}>

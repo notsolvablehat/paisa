@@ -7,6 +7,7 @@ import {
   AddArt,
   ArtFrame,
   BillArt,
+  BudgetArt,
   GoalArt,
   SafeArt,
 } from "@/components/brand/feature-art";
@@ -46,6 +47,7 @@ const ARTS = {
   add: AddArt,
   bill: BillArt,
   goal: GoalArt,
+  budget: BudgetArt,
 } as const;
 
 /** One of the feature illustrations, started when it scrolls into view (they play once on mount). */

@@ -18,8 +18,9 @@ export function NativeScreen({
   footer,
   children,
 }: {
-  /** Where the back arrow goes; -1 for the previous screen. No arrow when left out. */
+  /** Where the back arrow goes; -1 for the previous screen. No arrow when left out (and no onBack). */
   back?: string | -1;
+  /** Runs when the back arrow is tapped, before going `back`; alone, it handles the arrow itself. */
   onBack?: () => void | Promise<void>;
   /** The top bar's left side when there is no back arrow (e.g. the logo). */
   left?: React.ReactNode;
@@ -37,7 +38,7 @@ export function NativeScreen({
   return (
     <div className={`fixed inset-0 z-40 flex flex-col bg-(--p-bg) text-(--p-ink) ${SAFE_TOP}`}>
       <div className="flex h-14 flex-none items-center justify-between px-3">
-        {back !== undefined ? (
+        {back !== undefined || onBack ? (
           <button
             type="button"
             onClick={() => void goBack()}

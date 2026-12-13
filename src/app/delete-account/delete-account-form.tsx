@@ -7,6 +7,29 @@ import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
 import { authClient } from "@/lib/auth-client";
 
+/** "Want a copy first?": a download link when signed in (website accounts), the app's steps otherwise. */
+export function ExportFirst() {
+  const { data: session, isPending } = authClient.useSession();
+  const app = <>In the Android app, Settings › Storage &amp; backup › Export a backup saves everything to a file.</>;
+  if (isPending || !session) {
+    return (
+      <p>
+        Want a copy first? On the website, log in and choose Download my data from the menu under your picture.{" "}
+        {app}
+      </p>
+    );
+  }
+  return (
+    <p>
+      Want a copy first?{" "}
+      <a href="/api/export" download>
+        Download your data
+      </a>{" "}
+      as a backup file (it can be restored in the Android app). {app}
+    </p>
+  );
+}
+
 /** Signed in: a password and a button. Signed out: a link to log in first. */
 export function DeleteAccountForm() {
   const router = useRouter();

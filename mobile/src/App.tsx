@@ -7,7 +7,11 @@ import { RemindersPage } from "@/components/reminders/reminders-page";
 import { TransactionsPage } from "@/components/transactions/transactions-page";
 import { APP_HOME } from "@/lib/site";
 import { LOCAL_USER, useApp } from "./state";
+import { ContactScreen } from "./screens/contact";
+import { FirstBudgetScreen } from "./screens/first-budget";
+import { HelpScreen } from "./screens/help";
 import { ImportScreen } from "./screens/import";
+import { LeaveSheet } from "./screens/leave";
 import { SignInScreen, SignUpScreen } from "./screens/auth";
 import { StorageScreen } from "./screens/storage";
 import { UploadScreen } from "./screens/upload";
@@ -90,6 +94,9 @@ export function App() {
       <Route path="/upload" element={<UploadScreen />} />
       <Route path="/storage" element={<StorageScreen />} />
       <Route path="/settings" element={<SettingsScreen />} />
+      <Route path="/contact" element={<ContactScreen />} />
+      <Route path="/help" element={<HelpScreen />} />
+      <Route path="/first-budget" element={<FirstBudgetScreen />} />
       <Route element={<AppLayout />}>
         <Route path={APP_HOME} element={<Dashboard />} />
         <Route path="/transactions" element={<Page><TransactionsPage /></Page>} />
@@ -98,6 +105,8 @@ export function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    {/* Asked by "Sign out" in the avatar menu and Storage & backup. */}
+    <LeaveSheet />
     </LockGate>
   );
 }

@@ -1,10 +1,15 @@
 import { create } from "zustand";
+import type { IncomeSource } from "@/lib/constants";
 import type { Range } from "@/lib/finance";
 
 export type Mode = "Spend" | "Income" | "Goal contribution" | "Reminder";
 
 export type ModalPrefill = {
+  /** Editing a spend (Spend mode). */
   editTxId?: string;
+  /** Editing an income entry (Income mode); `source` comes with it. */
+  editIncomeId?: string;
+  source?: IncomeSource;
   amount?: number; // paise
   categoryId?: string;
   note?: string;

@@ -71,8 +71,8 @@ scripts/seed-demo.ts, seed-history.ts
 
 - **Money is integer paise** everywhere (DB `bigint`, API, actions, MoneyInput values). Charts take rupees (`paise / 100`) only at the render edge. Parse typed text with `parseToPaise` (no float maths). Format with `formatINR` (decimals only when there are paise), `formatRoundINR` (stats), `formatCompactINR` (₹95.7K / ₹1.1L for chart centres).
 - **Dates are `YYYY-MM-DD` strings** in `APP_TZ`; "today" = `todayISO()`. Use helpers in `src/lib/dates.ts` (`addDays`, `addMonths`, `addMonthsToDate` clamps day, `monthRange`, `isoToLocalDate`/`localDateToISO` for date pickers). Never `new Date(iso)` for calendar logic.
-- **No data → "—", never ₹0** (₹0 is a value). Totals of positive amounts use `formatTotalINR` (0 ⇒ `NO_DATA`); balance uses `DashboardData.balanceKnown` (`settings.balance_set_at` set by `setBalance`, or any spend/income). New accounts start with zero budgets and the UI shows "Set amount".
-- **Balance** = `settings.balance_adjustment` + Σ income − Σ spends up to today; "correct balance" only changes the adjustment.
+- **No data → "—", never ₹0** (₹0 is a value). Totals of positive amounts use `formatTotalINR` (0 ⇒ `NO_DATA`); balance uses `DashboardData.balanceKnown` (only `settings.balance_set_at`, set by `setBalance`). New accounts start with zero budgets and the UI shows "Set amount".
+- **Balance** = `settings.balance_adjustment` + Σ income − Σ spends up to today; "correct balance" only changes the adjustment. It's "known" (`balanceKnown`) only once the person has entered it (`settings.balance_set_at`); until then the UI shows "—", not a number worked out from zero.
 - **Goal contributions** are virtual (earmarked, not spent); `contributeToGoal` locks the goal row `FOR UPDATE` and caps at the remaining target.
 - **Bills / reminders** (`bill` rows share `series_id`; a paid occurrence = a `transaction` with `bill_id`, unique):
   - Ticking paid creates the spend (dated today) and, for Monthly/Yearly, the next occurrence (`on conflict do nothing`).
@@ -81,7 +81,7 @@ scripts/seed-demo.ts, seed-history.ts
   - `updateBill` edits only unpaid occurrences; `deleteBill` removes this + later **unpaid** occurrences (paid history stays — deleting a paid bill would cascade-delete its spend).
   - Dashboard "Coming up" query returns only the earliest unpaid occurrence per series (+ paid ones in the viewed month); safe-to-spend uses that list.
 - **Undo (every write, 5 s):** an action registers its inverse with `ctx.undo(step…)` (`del` what it created, `upd` back to the old values read first, `ins` the exact rows it removed, `settings` for budgets/balance). The wrapper returns a signed, user-bound token (`src/server/undo.ts`, HMAC with `BETTER_AUTH_SECRET`, expires 5 s + network slack); `undo({ token })` replays the steps in one transaction. `useAction` shows the Undo toast automatically — pass `success` (string or `(data, input) => …`) instead of toasting yourself. A new write action must register its undo.
-- Safe-to-spend = floor((budget left − bills still due this month − goal top-ups due) / days left, to ₹100). Formulas live in `finance.ts` and are unit-tested — change them there and extend the tests.
+- Safe-to-spend = today's share − today's own spends, where today's share = floor((budget left this morning − bills still due this month − goal money this month) / days left, to the rupee). Goal money = top-ups still due + everything assigned to goals this month. Bill payments made today don't count as today's spends (they were already set aside as bills). Formulas live in `finance.ts` and are unit-tested — change them there and extend the tests.
 
 ## Security rules
 
@@ -103,6 +103,7 @@ scripts/seed-demo.ts, seed-history.ts
 ## UI conventions
 
 - Colour tokens: use `--p-*` (`--p-ink`, `--p-fg2`, `--p-fg3`, `--p-line`, `--p-surface2`, `--p-accent` coral, `--p-pos`, `--p-warn`, …) via Tailwind `text-(--p-fg3)` etc. `globals.css` re-points uiarc tokens (`--accent`, `--surface`, …) at them. Dark mode = `data-theme="dark"` on `<html>` (next-themes), variant `dark:`.
+- Help: `HelpTip` (components/dashboard/help-tip.tsx) is the tap-to-open "what's this?" popover; its texts live in one `HELP` list there. `KeyHint` (primitives) / `useFinePointer` show "Ctrl/⌘ K" only with a mouse and touch wording otherwise: never show keyboard shortcuts on touch screens.
 - Primitives (`components/dashboard/primitives.tsx`): `Panel`, `SectionHeader`, `Segmented` (arc Tabs), `Chip` (arc Badge + colour dot), `AmountEdit` (arc InlineEdit, saves paise), `EmptyState` (static uiarc empty-state art), `ProgressBar`, `Stat`, `Kbd`, `Logo`. `CategoryDonut` = arc DonutChart with our own legend (the built-in legend breaks in narrow columns).
 - List pages pattern (Transactions/Reminders): title row with DateRangePicker (range in URL `?from&to`) → Panel with SearchField + FilterToolbar (chip `value` is the option **label**; map back to a predicate) + SortableDataTable (we sort/paginate the full list ourselves, 25/page, and pass `defaultSort`) + Pagination → aside with `Stat`s and `CategoryDonut`.
 - Overview order: title + MonthPicker (popover month grid) → Hero → Spending (chart + by category) → Recent | Coming up (equal-height cards, max 6 open reminders, "View all") → Income → Wishlist → Budgets.
@@ -115,6 +116,8 @@ scripts/seed-demo.ts, seed-history.ts
 
 - Add components with `npx shadcn@latest add @uiarc/<name>` (registry in `components.json`; full catalogue at `https://uiarc.dev/r/registry.json`). Read the copied source for props — they differ from shadcn.
 - Local fixes to re-apply if a component is re-installed:
+  - `calendar` and `date-range-picker`: weeks start on Monday by default (`weekStartsOn`); the range picker's presets wrap on phones instead of clipping.
+  - `inline-edit`: `inputMode="decimal"` for amounts. `money-input`: lakh-style grouping (9,99,99,999). `bar-chart`: the Avg label always shows the real average.
   - `dialog`, `tabs`: `render={<motion.div/>}` → `asChild` + `<motion.div>` child (Radix 1.3 has no `render`). `tooltip`: Trigger needs `asChild`.
   - `date-range-picker`: a document-level Escape listener while open (opening leaves focus on `<body>`, so the root's onKeyDown missed it).
   - `morph-select.tsx`: opening a searchable list doesn't focus the search field on touch screens (`pointer: coarse`), so the keyboard doesn't cover the list.

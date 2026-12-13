@@ -79,6 +79,46 @@ describe("core on PGlite", () => {
     expect((await getDashboard(db, "a", month, today)).transactions).toHaveLength(0);
   });
 
+  it("edits and deletes income, and undo restores each", async () => {
+    await ok(runMutation(db, "a", "addIncome", { amount: 5_000_000, source: "Salary", note: "Dec pay", date: today }));
+    const [inc] = (await getDashboard(db, "a", month, today)).income;
+    const edit = await ok(
+      runMutation(db, "a", "updateIncome", { id: inc.id, amount: 4_500_000, source: "Freelance", note: "fixed", date: today }),
+    );
+    expect((await getDashboard(db, "a", month, today)).income[0]).toMatchObject({ amount: 4_500_000, source: "Freelance", note: "fixed" });
+    await applyUndo(db, "a", edit.steps as never);
+    expect((await getDashboard(db, "a", month, today)).income[0]).toMatchObject({ amount: 5_000_000, source: "Salary", note: "Dec pay" });
+
+    // Another user can't touch it.
+    expect(await runMutation(db, "b", "deleteIncome", { id: inc.id })).toEqual({ ok: false, error: "That income was not found." });
+    const del = await ok(runMutation(db, "a", "deleteIncome", { id: inc.id }));
+    expect((await getDashboard(db, "a", month, today)).income).toHaveLength(0);
+    await applyUndo(db, "a", del.steps as never);
+    expect((await getDashboard(db, "a", month, today)).income).toHaveLength(1);
+  });
+
+  it("keeps a loan a loan when its income is edited", async () => {
+    await ok(
+      runMutation(db, "a", "addIncome", {
+        amount: 100_000,
+        source: "Loan",
+        date: today,
+        loan: { instalment: 100_000, count: 1, firstDue: today },
+      }),
+    );
+    const [loan] = (await getDashboard(db, "a", month, today)).income;
+    const r = await runMutation(db, "a", "updateIncome", { id: loan.id, amount: 100_000, source: "Salary", date: today });
+    expect(r.ok).toBe(false);
+    await ok(runMutation(db, "a", "updateIncome", { id: loan.id, amount: 90_000, source: "Loan", date: today }));
+    expect((await getDashboard(db, "a", month, today)).income[0].amount).toBe(90_000);
+  });
+
+  it("doesn't count spends alone as a known balance", async () => {
+    const cat = (await getDashboard(db, "a", month, today)).categories[0];
+    await ok(runMutation(db, "a", "addSpend", { amount: 600_000, categoryId: cat.id, date: today }));
+    expect((await getDashboard(db, "a", month, today)).balanceKnown).toBe(false);
+  });
+
   it("sets the balance", async () => {
     await ok(runMutation(db, "a", "setBalance", { amount: 5_000_000 }));
     const d = await getDashboard(db, "a", month, today);

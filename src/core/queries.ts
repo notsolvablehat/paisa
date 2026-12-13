@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 import * as schema from "@/db/schema";
 import type { Db } from "./db";
 import { INCOME_SOURCES, type IncomeSource } from "@/lib/constants";
-import { addMonths, addDays, monthRange, parseISO } from "@/lib/dates";
+import { addMonths, addDays, monthRange, parseISO, todayISO } from "@/lib/dates";
 import type { DashboardData, Income, LedgerData, LedgerRow, RemindersData } from "@/lib/types";
 import { provisionNewUser } from "./provision";
 
@@ -43,6 +43,9 @@ export async function getDashboard(db: Db, userId: string, month: string, today:
     yearSpend,
     yearIncome,
     srcHist,
+    [account],
+    [firstSpend],
+    [firstIncome],
   ] = await Promise.all([
     db
       .select({ id: category.id, name: category.name, icon: category.icon, color: category.color, budget: category.budget })
@@ -121,11 +124,11 @@ export async function getDashboard(db: Db, userId: string, month: string, today:
       )
       .orderBy(asc(bill.dueOn), asc(bill.name)),
     db
-      .select({ v: sumPaise(income.amount), n: sql<number>`count(*)::int`.mapWith(Number) })
+      .select({ v: sumPaise(income.amount) })
       .from(income)
       .where(and(eq(income.userId, userId), lte(income.receivedOn, today))),
     db
-      .select({ v: sumPaise(txn.amount), n: sql<number>`count(*)::int`.mapWith(Number) })
+      .select({ v: sumPaise(txn.amount) })
       .from(txn)
       .where(and(eq(txn.userId, userId), lte(txn.occurredOn, today))),
     db
@@ -157,7 +160,17 @@ export async function getDashboard(db: Db, userId: string, month: string, today:
       .from(income)
       .where(and(eq(income.userId, userId), gte(income.receivedOn, srcStart), lte(income.receivedOn, end)))
       .groupBy(sql`1`, income.source),
+    db.select({ createdAt: schema.user.createdAt }).from(schema.user).where(eq(schema.user.id, userId)),
+    db.select({ d: sql<string | null>`to_char(min(${txn.occurredOn}), 'YYYY-MM-DD')` }).from(txn).where(eq(txn.userId, userId)),
+    db
+      .select({ d: sql<string | null>`to_char(min(${income.receivedOn}), 'YYYY-MM-DD')` })
+      .from(income)
+      .where(eq(income.userId, userId)),
   ]);
+  // The day they started: when the account was made, or earlier if they logged (or restored) older spends or income.
+  const startedOn = [account ? todayISO(new Date(account.createdAt)) : today, firstSpend?.d, firstIncome?.d]
+    .filter((d): d is string => Boolean(d))
+    .reduce((a, b) => (b < a ? b : a));
 
   const spendByMonth = new Map(monthHist.map((r) => [r.month, r.v]));
   const incByMonth = new Map(incomeHist.map((r) => [r.month, r.v]));
@@ -177,7 +190,9 @@ export async function getDashboard(db: Db, userId: string, month: string, today:
     month,
     settings: { monthlyBudget: s.monthlyBudget, dailyBudget: s.dailyBudget, hardLimit: s.hardLimit },
     balance: s.balanceAdjustment + incTotal.v - spendTotal.v,
-    balanceKnown: s.balanceSetAt != null || incTotal.n > 0 || spendTotal.n > 0,
+    // Only a balance the person entered is known: spends and income alone would count down from ₹0.
+    balanceKnown: s.balanceSetAt != null,
+    startedOn,
     categories,
     transactions,
     income: monthIncome as Income[],

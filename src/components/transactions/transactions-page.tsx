@@ -31,7 +31,9 @@ import {
   Stat,
 } from "@/components/dashboard/primitives";
 import { useLedger } from "@/hooks/use-dashboard";
+import { useDeleteIncome } from "@/hooks/use-delete-income";
 import { useDeleteSpend } from "@/hooks/use-delete-spend";
+import { editIncomePrefill } from "@/components/dashboard/income";
 import { useRowSwipe } from "@/hooks/use-row-swipe";
 import { INCOME_SOURCES, SOURCE_META } from "@/lib/constants";
 import {
@@ -135,17 +137,29 @@ function TransactionsView({
   const router = useRouter();
   const pathname = usePathname();
   const openModal = useUI((s) => s.openModal);
-  const onDelete = useDeleteSpend();
-  const editSpend = useCallback(
+  const deleteSpend = useDeleteSpend();
+  const deleteIncome = useDeleteIncome();
+  /** Spends and income are edited and deleted the same way; each goes to its own action. */
+  const editRow = useCallback(
     (row: LedgerRow) =>
-      openModal("Spend", {
-        editTxId: row.id,
-        amount: row.amount,
-        categoryId: row.categoryId ?? undefined,
-        note: row.note,
-        date: row.date,
-      }),
+      row.kind === "income"
+        ? openModal(
+            "Income",
+            editIncomePrefill({ ...row, source: row.source! }),
+          )
+        : openModal("Spend", {
+            editTxId: row.id,
+            amount: row.amount,
+            categoryId: row.categoryId ?? undefined,
+            note: row.note,
+            date: row.date,
+          }),
     [openModal],
+  );
+  const deleteRow = useCallback(
+    (row: LedgerRow) =>
+      row.kind === "income" ? deleteIncome(row.id) : deleteSpend(row.id),
+    [deleteIncome, deleteSpend],
   );
 
   const today = data?.today ?? todayISO();
@@ -272,7 +286,8 @@ function TransactionsView({
         return {
           id: `${r.kind}:${r.id}`,
           date: r.date,
-          description: r.note || category,
+          // Sorts with the notes; a row without one reads "No note" rather than repeating the chip.
+          description: r.note,
           category,
           amount: r.amount,
           row: r,
@@ -302,7 +317,7 @@ function TransactionsView({
     safePage * PAGE_SIZE,
   );
 
-  // Phones: swipe a spend left to delete it, right to edit it.
+  // Phones: swipe a row left to delete it, right to edit it.
   const tableBox = useRef<HTMLDivElement>(null);
   const shownRows = useRef(pageRows);
   useEffect(() => {
@@ -312,14 +327,14 @@ function TransactionsView({
     () => ({
       forRow: (key: string) => {
         const r = shownRows.current.find((x) => x.id === key)?.row;
-        if (!r || r.kind !== "spend") return null;
+        if (!r) return null;
         return {
-          left: { label: "Delete", run: () => onDelete(r.id) },
-          right: { label: "Edit", run: () => editSpend(r) },
+          left: { label: "Delete", run: () => deleteRow(r) },
+          right: { label: "Edit", run: () => editRow(r) },
         };
       },
     }),
-    [onDelete, editSpend],
+    [deleteRow, editRow],
   );
   useRowSwipe(tableBox, swipe);
 
@@ -360,7 +375,9 @@ function TransactionsView({
       sortable: true,
       render: (_, r) => (
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate">{r.description}</span>
+          <span className={cn("truncate", !r.description && "text-(--p-fg3)")}>
+            {r.description || "No note"}
+          </span>
           {r.row.billId && (
             <span className="shrink-0 rounded-full border border-(--p-line) px-1.5 text-[11px] text-(--p-fg3)">
               Bill
@@ -403,14 +420,15 @@ function TransactionsView({
       key: "actions",
       label: "Actions",
       width: 84,
-      render: (_, r) =>
-        r.row.kind === "spend" ? (
+      render: (_, r) => {
+        const what = `${r.description || r.category} ${r.row.kind === "income" ? "income" : "spend"}`;
+        return (
           <span className="flex justify-end gap-0.5">
             <Tooltip content="Edit">
               <button
                 type="button"
-                aria-label={`Edit ${r.description}`}
-                onClick={() => editSpend(r.row)}
+                aria-label={`Edit ${what}`}
+                onClick={() => editRow(r.row)}
                 className="grid size-8 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-ink)"
               >
                 <i className="ri-pencil-line text-[15px]" aria-hidden />
@@ -419,15 +437,16 @@ function TransactionsView({
             <Tooltip content="Delete">
               <button
                 type="button"
-                aria-label={`Delete ${r.description}`}
-                onClick={() => onDelete(r.row.id)}
+                aria-label={`Delete ${what}`}
+                onClick={() => deleteRow(r.row)}
                 className="grid size-8 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-warn)"
               >
                 <i className="ri-delete-bin-6-line text-[15px]" aria-hidden />
               </button>
             </Tooltip>
           </span>
-        ) : null,
+        );
+      },
     },
   ];
 

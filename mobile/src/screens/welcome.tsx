@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Button } from "@/components/arc/button/button";
 import { Logo } from "@/components/dashboard/primitives";
 import { APP_HOME } from "@/lib/site";
-import { localDb } from "../db/local";
+import { localMonthlyBudget } from "../db/local";
 import { useApp } from "../state";
 import { Note } from "./shell";
 import { FooterLink, NativeScreen, OptionCard, Sheet } from "./ui";
@@ -94,7 +94,7 @@ function ChoiceArt() {
         </div>
       </div>
       <div className="flex items-center gap-2 text-[13px] text-(--p-fg3)">
-        <i className="ri-lock-line text-[15px]" aria-hidden /> Move between them any time
+        <i className="ri-arrow-left-right-line text-[15px]" aria-hidden /> Move between them any time
       </div>
     </div>
   );
@@ -143,9 +143,11 @@ export function WelcomeScreen() {
     setBusy(true);
     setError(null);
     try {
-      await localDb(); // creates the phone's database before the first screen needs it
+      // Creates the phone's database before the first screen needs it. Coming back to phone mode
+      // with a budget already set skips the budget step.
+      const budget = await localMonthlyBudget();
       await update({ mode: "local", pending: null, token: null, user: null });
-      void navigate(APP_HOME, { replace: true });
+      void navigate(budget > 0 ? APP_HOME : "/first-budget", { replace: true });
     } catch (err) {
       console.error(err);
       setError("Couldn't set up storage on this phone. Close the app and try again.");
@@ -154,13 +156,17 @@ export function WelcomeScreen() {
   };
 
   const current = SLIDES[slide];
+  const last = slide === SLIDES.length - 1;
   return (
     <NativeScreen
       left={<Logo />}
       top={
-        <button type="button" onClick={() => setSheet(true)} className="px-3 py-2.5 text-[15px] font-medium text-(--p-fg2)">
-          Skip
-        </button>
+        // Nothing left to skip on the last slide: "Get started" is the way on.
+        !last && (
+          <button type="button" onClick={() => setSheet(true)} className="px-3 py-2.5 text-[15px] font-medium text-(--p-fg2)">
+            Skip
+          </button>
+        )
       }
       footer={
         <>
@@ -178,29 +184,36 @@ export function WelcomeScreen() {
         </>
       }
     >
-      <div
-        ref={track}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          setSlide(Math.round(el.scrollLeft / el.clientWidth));
-        }}
-        className="-mx-6 flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-        aria-roledescription="carousel"
-      >
-        {SLIDES.map((s, i) => (
-          <div
-            key={s.title}
-            className="flex w-full flex-none snap-center items-center justify-center px-6"
-            aria-hidden={i !== slide}
-          >
-            {s.art}
-          </div>
-        ))}
+      {/* The picture starts just under the top bar with its words right below (a picture centred in a
+          tall box left a big empty space above it). The box is as tall as the tallest picture, so the
+          words don't move while swiping; any spare room sits above the dots. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-7 pt-5 pb-2">
+        <div
+          ref={track}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            setSlide(Math.round(el.scrollLeft / el.clientWidth));
+          }}
+          className="-mx-6 flex flex-none snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+          aria-roledescription="carousel"
+        >
+          {SLIDES.map((s, i) => (
+            <div
+              key={s.title}
+              className="flex w-full flex-none snap-center items-center justify-center px-6"
+              aria-hidden={i !== slide}
+            >
+              {s.art}
+            </div>
+          ))}
+        </div>
+        <div className="flex-none">
+          <h1 className="font-display text-[30px] leading-[1.12] font-normal tracking-[-0.035em]">{current.title}</h1>
+          <p className="mt-2.5 min-h-[68px] text-[15px] leading-normal text-(--p-fg2)">{current.body}</p>
+        </div>
       </div>
-      <div className="flex-none pt-4">
-        <h1 className="font-display text-[30px] leading-[1.12] font-normal tracking-[-0.035em]">{current.title}</h1>
-        <p className="mt-2.5 min-h-[68px] text-[15px] leading-normal text-(--p-fg2)">{current.body}</p>
-        <div className="mt-5 mb-1 flex h-6 items-center justify-between">
+      <div className="flex-none">
+        <div className="mt-2 mb-1 flex h-6 items-center justify-between">
           <div className="flex items-center gap-1.5" aria-label={`Slide ${slide + 1} of ${SLIDES.length}`}>
             {SLIDES.map((s, i) => (
               <button

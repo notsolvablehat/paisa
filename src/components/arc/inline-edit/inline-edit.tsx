@@ -32,6 +32,8 @@ export interface InlineEditProps {
   /** The element that holds the text, so a title can stay a heading. */
   as?: "span" | "p" | "h1" | "h2" | "h3";
   className?: string;
+  /** Keyboard to show on phones, e.g. `decimal` for amounts (paisa addition). */
+  inputMode?: "text" | "decimal" | "numeric";
 }
 
 type Phase = "idle" | "saving" | "saved" | "failed";
@@ -103,7 +105,7 @@ type CaretDocument = Document & {
   caretRangeFromPoint?: (x: number, y: number) => Range | null;
 };
 
-export function InlineEdit({ value, onSave, label, validate, placeholder = "", multiline = false, variant = "title", as: Tag = "span", className }: InlineEditProps) {
+export function InlineEdit({ value, onSave, label, validate, placeholder = "", multiline = false, variant = "title", as: Tag = "span", className, inputMode }: InlineEditProps) {
   const reduced = useReduced();
   const ids = useId();
   const displayHintId = `${ids}-display`, editHintId = `${ids}-edit`, messageId = `${ids}-message`;
@@ -310,7 +312,7 @@ export function InlineEdit({ value, onSave, label, validate, placeholder = "", m
   const describedBy = (hint: string) => [hint, message ? messageId : null].filter(Boolean).join(" ");
   const fieldProps = {
     className: styles.control, value: draft, onChange, onKeyDown, placeholder, "aria-label": label, "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy(editHintId), autoComplete: "off", spellCheck: variant === "body",
+    "aria-describedby": describedBy(editHintId), autoComplete: "off", spellCheck: variant === "body", inputMode,
   };
 
   return <div ref={root} className={[styles.root, className].filter(Boolean).join(" ")} data-variant={variant} data-multiline={multiline || undefined} data-editing={editing || undefined}

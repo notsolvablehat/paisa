@@ -5,15 +5,17 @@ export function Screen({
   title,
   subtitle,
   back,
+  onBack,
   children,
 }: {
   title: string;
   subtitle: string;
   back?: string | -1;
+  onBack?: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <NativeScreen back={back}>
+    <NativeScreen back={back} onBack={onBack}>
       <ScreenTitle title={title} subtitle={subtitle} />
       <div className="pb-8">{children}</div>
     </NativeScreen>

@@ -6,7 +6,7 @@ import { createPasswordRules, PasswordStrength } from "@/components/arc/password
 import { useResetSession } from "@/hooks/use-dashboard";
 import { APP_HOME } from "@/lib/site";
 import { signIn, signOut, signUp } from "../data/auth-client";
-import { useApp } from "../state";
+import { SERVER_URL, useApp } from "../state";
 import { FooterLink, NativeScreen, OptionCard, ScreenTitle, Sheet } from "./ui";
 
 /**
@@ -128,6 +128,15 @@ export function SignInScreen() {
           placeholder="Your password"
           maxLength={128}
         />
+        {/* The reset runs on the website (it's emailed there), so this opens the browser. */}
+        <a
+          href={`${SERVER_URL}/forgot-password`}
+          target="_blank"
+          rel="noreferrer"
+          className="-mt-2 justify-self-end text-sm text-(--p-fg2) underline-offset-2 hover:underline"
+        >
+          Forgot password?
+        </a>
         <FormError message={error} />
       </form>
 
@@ -171,10 +180,10 @@ export function SignUpScreen() {
     setBusy(false);
     if (res.error) return setError(res.error.message ?? "Could not create your account");
     if (pending === "upload") return void navigate("/upload", { replace: true });
-    // A new account has nothing to copy: use it straight away.
+    // A new account has nothing to copy: use it straight away, after asking for this month's budget.
     await update({ mode: "remote", pending: null });
     resetSession();
-    void navigate(APP_HOME, { replace: true });
+    void navigate("/first-budget", { replace: true });
   }
 
   return (
@@ -186,6 +195,17 @@ export function SignUpScreen() {
           <Button type="submit" form="sign-up" size="lg" loading={busy} className="w-full">
             Create account
           </Button>
+          <p className="mt-3 text-center text-xs text-(--p-fg3)">
+            By creating an account you agree to the{" "}
+            <a href={`${SERVER_URL}/terms`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Terms
+            </a>{" "}
+            and{" "}
+            <a href={`${SERVER_URL}/privacy`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Privacy Policy
+            </a>
+            .
+          </p>
           <FooterLink onClick={() => void navigate("/sign-in", { replace: true })}>
             Already have an account? <span className="font-medium text-(--p-accent)">Log in</span>
           </FooterLink>

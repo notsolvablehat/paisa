@@ -39,8 +39,10 @@ type Saved = {
   lock: boolean;
   inbox: InboxItem[];
   scheduled: Scheduled[];
-  /** Milestones already announced: "budget80:2026-12", "goal:<id>" → highest quarter reached. */
+  /** Milestones already announced: "budget80:2026-12", "budget100:2026-12", "goal:<id>" → highest quarter reached. */
   marks: Record<string, number>;
+  /** When paisa first opened on this phone (ISO); tells the first launch from later ones. */
+  firstRunAt: string | null;
 };
 
 const DEFAULTS: Saved = {
@@ -49,7 +51,11 @@ const DEFAULTS: Saved = {
   inbox: [],
   scheduled: [],
   marks: {},
+  firstRunAt: null,
 };
+
+/** When this launch of the app started. */
+const LAUNCHED_AT = new Date().toISOString();
 
 const KEY = "paisa.settings";
 const INBOX_MAX = 50;
@@ -62,12 +68,14 @@ type Store = Saved & {
   /** Adds to the inbox (newest first), skipping one already there. */
   addToInbox: (items: Omit<InboxItem, "read">[]) => Promise<void>;
   markAllRead: () => Promise<void>;
+  /** Forgets the inbox, what's scheduled and the milestones (erasing the phone's data). Keeps the switches and the lock. */
+  clearAlerts: () => Promise<void>;
 };
 
 export const useSettings = create<Store>((set, get) => {
   const save = async () => {
-    const { notify, lock, inbox, scheduled, marks } = get();
-    await Preferences.set({ key: KEY, value: JSON.stringify({ notify, lock, inbox, scheduled, marks }) });
+    const { notify, lock, inbox, scheduled, marks, firstRunAt } = get();
+    await Preferences.set({ key: KEY, value: JSON.stringify({ notify, lock, inbox, scheduled, marks, firstRunAt }) });
   };
   return {
     ...DEFAULTS,
@@ -82,6 +90,10 @@ export const useSettings = create<Store>((set, get) => {
         // A damaged entry starts over with the defaults.
       }
       set({ ...DEFAULTS, ...saved, notify: { ...DEFAULTS.notify, ...saved.notify }, loaded: true });
+      if (!saved.firstRunAt) {
+        set({ firstRunAt: LAUNCHED_AT });
+        await save();
+      }
     },
     set: async (patch) => {
       set(patch);
@@ -103,7 +115,14 @@ export const useSettings = create<Store>((set, get) => {
       set({ inbox: get().inbox.map((i) => ({ ...i, read: true })) });
       await save();
     },
+    clearAlerts: async () => {
+      set({ inbox: [], scheduled: [], marks: {} });
+      await save();
+    },
   };
 });
+
+/** True once paisa has been opened before this launch (not the very first run on this phone). */
+export const useLaterLaunch = () => useSettings((s) => s.firstRunAt != null && s.firstRunAt < LAUNCHED_AT);
 
 export const useUnread = () => useSettings((s) => s.inbox.filter((i) => !i.read).length);

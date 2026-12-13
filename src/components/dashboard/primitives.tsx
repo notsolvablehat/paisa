@@ -28,10 +28,13 @@ export function Logo({ small = false }: { small?: boolean }) {
 export function SectionHeader({
   title,
   right,
+  help,
   className,
 }: {
   title: string;
   right?: React.ReactNode;
+  /** A `<HelpTip />` shown beside the title. */
+  help?: React.ReactNode;
   className?: string;
 }) {
   return (
@@ -41,9 +44,12 @@ export function SectionHeader({
         className,
       )}
     >
-      <h2 className="font-display text-[22px] font-normal tracking-[-0.03em]">
-        {title}
-      </h2>
+      <div className="flex items-center gap-1">
+        <h2 className="font-display text-[22px] font-normal tracking-[-0.03em]">
+          {title}
+        </h2>
+        {help}
+      </div>
       {right}
     </div>
   );
@@ -166,6 +172,7 @@ export function AmountEdit({
       label={label}
       variant={variant}
       className={className}
+      inputMode="decimal"
       validate={(next) =>
         next.trim() === "" || parseToPaise(next) != null
           ? null
@@ -294,6 +301,31 @@ export function Stat({
         {value}
       </div>
     </div>
+  );
+}
+
+/**
+ * A keyboard shortcut hint ("Ctrl/⌘ K …") for mouse-and-keyboard screens only; touch screens (and
+ * the Android app) get `touch` instead, e.g. "Tap + to add".
+ */
+export function KeyHint({
+  keys,
+  touch,
+}: {
+  keys: React.ReactNode;
+  touch?: React.ReactNode;
+}) {
+  return (
+    <>
+      <span className="hidden [@media(hover:hover)_and_(pointer:fine)]:inline">
+        {keys}
+      </span>
+      {touch != null && (
+        <span className="[@media(hover:hover)_and_(pointer:fine)]:hidden">
+          {touch}
+        </span>
+      )}
+    </>
   );
 }
 

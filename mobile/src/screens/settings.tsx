@@ -4,7 +4,7 @@ import { Button } from "@/components/arc/button/button";
 import { useResetSession } from "@/hooks/use-dashboard";
 import { deleteAccount } from "../data/auth-client";
 import { verify } from "../lock";
-import { askPermission, stopAll } from "../notifications/schedule";
+import { askPermission, sendTestNotification, stopAll } from "../notifications/schedule";
 import { useSettings } from "../settings-store";
 import { SERVER_URL, useApp } from "../state";
 import { PasswordField } from "./auth";
@@ -80,6 +80,26 @@ export function SettingsScreen() {
   const token = useApp((s) => s.token);
   const [message, setMessage] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
   const warn = (text: string) => setMessage({ tone: "warn", text });
+  const [test, setTest] = useState<{ busy: boolean; note: { tone: "info" | "warn"; text: string } | null }>({ busy: false, note: null });
+
+  const sendTest = async () => {
+    setTest({ busy: true, note: null });
+    const r = await sendTestNotification(5).catch(() => "failed" as const);
+    const note: { tone: "info" | "warn"; text: string } =
+      r === "sent"
+        ? {
+            tone: "info",
+            text: notify.on
+              ? "On its way in 5 seconds. Lock the phone or leave paisa to see it arrive."
+              : "On its way in 5 seconds. Lock the phone or leave paisa to see it. paisa's own reminders stay off until you turn on Allow notifications.",
+          }
+        : r === "blocked"
+          ? { tone: "warn", text: "Android blocks notifications from paisa. Allow them in Settings › Apps › paisa › Notifications, then try again." }
+          : r === "unsupported"
+            ? { tone: "info", text: "Test notifications work in the Android app." }
+            : { tone: "warn", text: "Couldn't send the test. Try again." };
+    setTest({ busy: false, note });
+  };
 
   const setOn = async (on: boolean) => {
     setMessage(null);
@@ -122,6 +142,18 @@ export function SettingsScreen() {
 
       <Section title="Notifications">
         <SwitchRow title="Allow notifications" detail="Worked out on this phone from your own data." checked={notify.on} onChange={(v) => void setOn(v)} />
+        <div className="grid gap-2.5 py-3.5">
+          <div className="flex items-center gap-4">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium">Send a test notification</span>
+              <span className="mt-0.5 block text-[13px] leading-snug text-(--p-fg3)">Arrives in 5 seconds, so you can see how it looks.</span>
+            </span>
+            <Button size="sm" variant="secondary" loading={test.busy} onClick={() => void sendTest()}>
+              Send
+            </Button>
+          </div>
+          {test.note && <Note tone={test.note.tone}>{test.note.text}</Note>}
+        </div>
         <SwitchRow
           title="Daily reminder to log spends"
           detail="Skipped on days you've already logged something."
@@ -149,8 +181,8 @@ export function SettingsScreen() {
           </div>
         )}
         <SwitchRow
-          title="80% of budget used"
-          detail="Once a month."
+          title="Budget warnings"
+          detail="At 80% of the month's budget, and if you go over."
           checked={notify.budget}
           disabled={!notify.on}
           onChange={(v) => void setNotify({ budget: v })}
@@ -178,6 +210,23 @@ export function SettingsScreen() {
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-medium">Storage &amp; backup</span>
             <span className="mt-0.5 block text-[13px] text-(--p-fg3)">Where your data lives, export and restore.</span>
+          </span>
+          <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
+        </button>
+      </Section>
+
+      <Section title="Help">
+        <button type="button" onClick={() => void navigate("/help")} className="flex w-full items-center gap-4 py-3.5 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">Help</span>
+            <span className="mt-0.5 block text-[13px] text-(--p-fg3)">How safe to spend works, budgets, goals, backups.</span>
+          </span>
+          <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
+        </button>
+        <button type="button" onClick={() => void navigate("/contact")} className="flex w-full items-center gap-4 py-3.5 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-medium">Contact the developer</span>
+            <span className="mt-0.5 block text-[13px] text-(--p-fg3)">Questions, ideas, or something broken.</span>
           </span>
           <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
         </button>

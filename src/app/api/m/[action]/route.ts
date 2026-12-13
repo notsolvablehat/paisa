@@ -10,6 +10,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ act
   const { action } = await params;
   const body = await req.json().catch(() => null);
   const noStore = { headers: { "Cache-Control": "private, no-store" } };
+  // Bearer only: the website writes through server actions, so a session cookie alone isn't accepted here.
+  if (!/^Bearer\s/i.test(req.headers.get("authorization") ?? "")) {
+    return NextResponse.json({ ok: false, error: "Your session expired. Sign in again." }, { status: 401, ...noStore });
+  }
   if (action === "undo") return NextResponse.json(await serveUndo(body), noStore);
   if (!(MUTATION_NAMES as string[]).includes(action)) {
     return NextResponse.json({ ok: false, error: "Unknown action" }, { status: 404 });

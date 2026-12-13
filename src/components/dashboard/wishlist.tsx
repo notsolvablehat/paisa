@@ -16,6 +16,7 @@ import {
   SectionHeader,
 } from "./primitives";
 import { DeleteGoalDialog } from "./delete-goal-dialog";
+import { HelpTip } from "./help-tip";
 
 export function Wishlist({ data }: { data: DashboardData }) {
   const openModal = useUI((s) => s.openModal);
@@ -41,6 +42,7 @@ export function Wishlist({ data }: { data: DashboardData }) {
     >
       <SectionHeader
         title="Wishlist"
+        help={<HelpTip topic="goals" />}
         right={
           <Button
             size="sm"

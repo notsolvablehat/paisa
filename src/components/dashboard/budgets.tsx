@@ -2,9 +2,10 @@
 
 import { updateBudget } from "@/server/actions";
 import { useAction } from "@/hooks/use-dashboard";
-import type { Summary } from "@/lib/finance";
-import { formatINR } from "@/lib/money";
+import { beforeStart, dailyOver, type Summary } from "@/lib/finance";
+import { formatINR, formatRoundINR } from "@/lib/money";
 import type { DashboardData } from "@/lib/types";
+import { HelpTip } from "./help-tip";
 import {
   AmountEdit,
   Panel,
@@ -17,6 +18,9 @@ export function Budgets({ data, s }: { data: DashboardData; s: Summary }) {
   const save = useAction(updateBudget, { success: "Budget updated" });
   const B = data.settings;
   const hardScale = Math.max(B.hardLimit, B.monthlyBudget, s.spent, 1) * 1.12;
+  const notStarted = beforeStart(data);
+  const monthlyOver = B.monthlyBudget > 0 && s.budgetLeft < 0;
+  const overToday = dailyOver(s, B.dailyBudget);
 
   const edit = (
     key: "monthly" | "daily" | "hard",
@@ -44,13 +48,21 @@ export function Budgets({ data, s }: { data: DashboardData; s: Summary }) {
       />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))] gap-4">
         <Panel className="flex flex-col gap-3.5">
-          <span className="text-[13px] text-(--p-fg2)">Monthly budget</span>
+          <span className="flex items-center gap-0.5 text-[13px] text-(--p-fg2)">
+            Monthly budget
+            <HelpTip topic="monthly" />
+          </span>
           <div className="font-display text-[32px] tracking-[-.03em]">
             {edit("monthly", B.monthlyBudget, "Monthly budget")}
           </div>
-          <ProgressBar pct={s.usedPct} />
+          <ProgressBar
+            pct={notStarted ? 0 : s.usedPct}
+            color={monthlyOver ? "var(--p-warn)" : undefined}
+          />
           <div className="text-xs text-(--p-fg3)">
-            {B.monthlyBudget > 0 ? (
+            {notStarted ? (
+              "Before you started using paisa"
+            ) : B.monthlyBudget > 0 ? (
               <>
                 {formatINR(s.spent)} spent ·{" "}
                 {formatINR(Math.max(0, s.budgetLeft))} left
@@ -68,18 +80,35 @@ export function Budgets({ data, s }: { data: DashboardData; s: Summary }) {
         </Panel>
 
         <Panel className="flex flex-col gap-3.5">
-          <span className="text-[13px] text-(--p-fg2)">Daily budget</span>
-          <div className="font-display text-[32px] tracking-[-.03em]">
+          <span className="flex items-center gap-0.5 text-[13px] text-(--p-fg2)">
+            Daily budget
+            <HelpTip topic="daily" />
+          </span>
+          <div
+            className={`font-display text-[32px] tracking-[-.03em] ${overToday > 0 ? "text-(--p-warn)" : ""}`}
+          >
             {edit("daily", B.dailyBudget, "Daily budget")}
           </div>
           <ProgressBar
             pct={B.dailyBudget > 0 ? (s.todaySpent / B.dailyBudget) * 100 : 0}
+            color={overToday > 0 ? "var(--p-warn)" : undefined}
           />
           <div className="text-xs text-(--p-fg3)">
-            {s.phase === "current"
-              ? `${formatINR(s.todaySpent)} spent today · `
-              : ""}
-            averaging {formatINR(Math.round(s.avgDaily))} a day
+            {notStarted ? (
+              "Before you started using paisa"
+            ) : (
+              <>
+                {s.phase === "current" &&
+                  `${formatINR(s.todaySpent)} spent today · `}
+                {overToday > 0 && (
+                  <span className="text-(--p-warn)">
+                    {formatINR(overToday)} over today ·{" "}
+                  </span>
+                )}
+                {/* Whole rupees, like every other average. */}
+                averaging {formatRoundINR(s.avgDaily)} a day
+              </>
+            )}
           </div>
         </Panel>
 
@@ -87,6 +116,7 @@ export function Budgets({ data, s }: { data: DashboardData; s: Summary }) {
           <span className="flex items-center gap-1.5 text-[13px] font-medium text-(--p-ink)">
             <i className="ri-lock-line text-[14px]" aria-hidden />
             Hard limit
+            <HelpTip topic="hard" className="-ml-1" />
           </span>
           <div className="font-display text-[32px] font-medium tracking-[-.03em]">
             {edit("hard", B.hardLimit, "Hard limit")}

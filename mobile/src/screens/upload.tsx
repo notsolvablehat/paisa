@@ -45,7 +45,15 @@ export function UploadScreen() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void (async () => upload(await exportData(await localDb(), LOCAL_USER_ID), false))();
+    void (async () => {
+      let backup: PaisaBackup;
+      try {
+        backup = await exportData(await localDb(), LOCAL_USER_ID);
+      } catch {
+        return setStep({ kind: "error", message: "Couldn't read this phone's data. Nothing was uploaded." });
+      }
+      await upload(backup, false);
+    })();
   }, []);
 
   const stayOnPhone = async () => {

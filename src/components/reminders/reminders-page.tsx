@@ -24,6 +24,7 @@ import {
 import { Tooltip } from "@/components/arc/tooltip/tooltip";
 import { LoadFailed, useAppData } from "@/components/dashboard/app-shell";
 import { CategoryDonut } from "@/components/dashboard/category-donut";
+import { HelpTip } from "@/components/dashboard/help-tip";
 import {
   Chip,
   EmptyState,
@@ -138,7 +139,7 @@ function RemindersView({
   });
   const remove = useAction(deleteBill, {
     success: (n) => ({
-      title: n > 1 ? "Reminder stopped" : "Reminder deleted",
+      title: "Reminder deleted",
       description:
         n > 1
           ? `Removed ${n} upcoming occurrences. Paid ones stay in your history.`
@@ -389,19 +390,21 @@ function RemindersView({
     {
       key: "actions",
       label: "Actions",
-      width: 120,
+      width: 172,
       render: (_, r) => {
         const busy = toggle.isPending && toggle.variables?.billId === r.id;
         const paid = r.status === "paid";
         const check = (
+          // A checkbox with its word beside it, so it reads as "Paid" on a phone card too. The name
+          // stays the same ticked or not; aria-checked carries the state.
           <button
             type="button"
             role="checkbox"
             aria-checked={paid}
-            aria-label={`Mark ${r.name} due ${dayMonth(r.dueOn)} ${paid ? "unpaid" : "paid"}`}
+            aria-label={`Paid: ${r.name}, due ${dayMonth(r.dueOn)}`}
             disabled={busy || r.blockedBy != null}
             onClick={() => toggle.mutate({ billId: r.id, paid: !paid })}
-            className="grid size-9 place-items-center disabled:cursor-not-allowed"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full pr-2 pl-1.5 text-xs whitespace-nowrap text-(--p-fg2) disabled:cursor-not-allowed"
           >
             <span
               className={cn(
@@ -413,6 +416,12 @@ function RemindersView({
               )}
             >
               {paid && <i className="ri-check-line text-[14px]" aria-hidden />}
+            </span>
+            <span
+              aria-hidden
+              className={cn((busy || r.blockedBy) && "opacity-40")}
+            >
+              Paid
             </span>
           </button>
         );
@@ -445,12 +454,14 @@ function RemindersView({
                 </Tooltip>
                 <Tooltip
                   content={
-                    r.r.recurrence === "Once" ? "Delete" : "Stop reminder"
+                    r.r.recurrence === "Once"
+                      ? "Delete"
+                      : "Delete this and later ones"
                   }
                 >
                   <button
                     type="button"
-                    aria-label={`${r.r.recurrence === "Once" ? "Delete" : "Stop"} ${r.name}`}
+                    aria-label={`Delete ${r.name}`}
                     onClick={() => onDelete(r.r)}
                     className="grid size-8 place-items-center rounded-full text-(--p-fg3) hover:bg-(--p-surface2) hover:text-(--p-warn)"
                   >
@@ -487,9 +498,12 @@ function RemindersView({
     <>
       <div className="-mb-[clamp(16px,2.5cqw,40px)] flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
-          <h1 className="font-display text-[clamp(28px,3.2cqw,36px)] font-normal tracking-[-.03em]">
-            Reminders
-          </h1>
+          <div className="flex items-center gap-1">
+            <h1 className="font-display text-[clamp(28px,3.2cqw,36px)] font-normal tracking-[-.03em]">
+              Reminders
+            </h1>
+            <HelpTip topic="bills" />
+          </div>
           <p className="mt-1 text-sm text-(--p-fg3)">
             {q.isPending
               ? "Loading…"

@@ -124,7 +124,7 @@ Collected only when someone creates an account (server mode or the website). Pho
 - **Encrypted in transit:** Yes (HTTPS).
 - **People can ask for their data to be deleted:** Yes, in the app and at /delete-account.
 - **Not collected:** SMS, contacts, location, photos, files (backups go only where the person saves them), app activity, analytics, advertising IDs.
-- Vercel and Neon host the data for paisa. Google treats hosting providers as service providers, not "sharing".
+- Vercel and Neon host the data, and Resend sends password-reset emails. Google treats these as service providers, not "sharing".
 
 ## Closed test: message for testers
 

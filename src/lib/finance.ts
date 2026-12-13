@@ -42,12 +42,30 @@ export function computeSummary(d: DashboardData) {
       .filter((b) => !b.paid && b.dueOn <= end && (phase !== "future" || b.dueOn >= start))
       .map((b) => b.amount),
   );
-  // Paused goals take nothing this month.
+  // Paused goals take nothing more this month.
   const goalTop = sum(d.goals.filter((g) => !g.paused).map(goalDueThisMonth));
+  /** Money put towards goals this month. It comes out of this month's budget, like a spend. */
+  const goalAssigned = sum(d.goals.map((g) => g.contributedInMonth));
+  /** Goals' total take from this month: what's been assigned plus what's still to set aside. */
+  const goalsTotal = goalTop + goalAssigned;
 
-  const pool = budgetLeft - billsDue - goalTop;
+  /**
+   * Today's own spends (bill payments aside: those were already set aside as bills due). Safe to
+   * spend is today's share of the budget as it stood this morning, minus what today has spent.
+   */
+  const todayDaySpent =
+    phase === "current"
+      ? sum(d.transactions.filter((t) => t.date === d.today && !t.billId).map((t) => t.amount))
+      : 0;
+  /** Budget left at the start of today (for the current month; otherwise the same as budgetLeft). */
+  const startLeft = budgetLeft + todayDaySpent;
+  const pool = startLeft - billsDue - goalsTotal;
   // Floor to whole rupees so we never suggest more than is actually safe.
-  const safe = daysLeft > 0 ? Math.max(0, Math.floor(pool / daysLeft / 100) * 100) : 0;
+  /** Today's share: what was safe to spend today before anything was spent today. */
+  const allowance = daysLeft > 0 ? Math.max(0, Math.floor(pool / daysLeft / 100) * 100) : 0;
+  const safe = Math.max(0, allowance - todayDaySpent);
+  /** How much today's spends went past today's share (0 when within it). */
+  const overToday = Math.max(0, todayDaySpent - allowance);
   /** How far budget-left falls below bills + goal set-asides (0 when it covers them). */
   const short = Math.max(0, -pool);
 
@@ -68,12 +86,21 @@ export function computeSummary(d: DashboardData) {
 
   return {
     phase, dim, T, elapsedDays, daysLeft,
-    spent, incomeTotal, budgetLeft, billsDue, goalTop, safe, short,
+    spent, incomeTotal, budgetLeft, billsDue, goalTop, goalAssigned, goalsTotal, safe, short,
+    startLeft, allowance, todayDaySpent, overToday,
     balance: d.balance, earmarked, free: d.balance - earmarked,
     daily, incDaily, usedPct, elapsedPct, todaySpent, avgDaily,
   };
 }
 export type Summary = ReturnType<typeof computeSummary>;
+
+/**
+ * True when the viewed month ended before the person started using paisa (see DashboardData.startedOn):
+ * there's nothing to show, and today's budget doesn't apply backwards.
+ */
+export function beforeStart(d: Pick<DashboardData, "month" | "today" | "startedOn">): boolean {
+  return monthPhase(d.month, d.today) === "past" && d.startedOn != null && d.month < d.startedOn.slice(0, 7);
+}
 
 /* ───────────────────────────── categories ───────────────────────────── */
 
@@ -92,17 +119,48 @@ export function categoryRows(categories: Category[], transactions: DashboardData
     .sort((a, b) => b.spent - a.spent || b.budget - a.budget);
 }
 
+/** How far today's spends went past the daily budget (0 when within it, unset, or not the current month). */
+export function dailyOver(s: Pick<Summary, "phase" | "todaySpent">, dailyBudget: number): number {
+  return s.phase === "current" && dailyBudget > 0 ? Math.max(0, s.todaySpent - dailyBudget) : 0;
+}
+
+/**
+ * The category a reminder's name points at: "Rent" → Rent, "House rent" → Rent. An exact name wins, then
+ * the longest category whose words all appear in the name. Undefined when nothing matches.
+ */
+export function categoryForName(name: string, categories: Pick<Category, "id" | "name">[]): string | undefined {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const n = name.trim().toLowerCase();
+  if (!n) return undefined;
+  const exact = categories.find((c) => c.name.toLowerCase() === n);
+  if (exact) return exact.id;
+  const have = new Set(words(n));
+  return categories
+    .filter((c) => words(c.name).length > 0 && words(c.name).every((w) => have.has(w)))
+    .sort((a, b) => b.name.length - a.name.length)[0]?.id;
+}
+
 /** Plain-language warnings under the hero. Returns [] when all is well. */
-export function budgetNotes(s: Summary, rows: CategoryRow[], hardLimit: number, fmt: (p: number) => string): string[] {
+export function budgetNotes(
+  s: Summary,
+  rows: CategoryRow[],
+  hardLimit: number,
+  fmt: (p: number) => string,
+  dailyBudget = 0,
+): string[] {
   const parts: string[] = [];
   if (hardLimit > 0 && s.spent >= hardLimit) parts.push(`You are ${fmt(s.spent - hardLimit)} past your hard limit.`);
   else if (hardLimit > 0 && s.spent >= hardLimit * 0.85) parts.push(`You are ${fmt(hardLimit - s.spent)} from your hard limit.`);
+  const overToday = dailyOver(s, dailyBudget);
+  if (overToday > 0) parts.push(`Today is ${fmt(overToday)} over your ${fmt(dailyBudget)} daily budget.`);
   const overs = rows.filter((r) => r.over);
   if (overs.length === 1) parts.push(`${overs[0].name} is over budget by ${fmt(overs[0].spent - overs[0].budget)}.`);
   else if (overs.length > 1) parts.push(`${overs.map((r) => r.name).join(" and ")} are over budget.`);
   const near = rows.find((r) => !r.over && r.ratio >= 0.9 && r.ratio < 1);
   if (near && s.phase === "current")
-    parts.push(`${near.name} is at ${Math.round(near.ratio * 100)}% of its budget with ${s.daysLeft} days to go.`);
+    parts.push(
+      `${near.name} is at ${Math.round(near.ratio * 100)}% of its budget with ${s.daysLeft} ${s.daysLeft === 1 ? "day" : "days"} to go.`,
+    );
   return parts;
 }
 

@@ -4,8 +4,8 @@ import { useUI } from "@/stores/ui";
 
 /**
  * The app's pages as a floating dock at the bottom, in thumb reach, with Quick add at its end.
- * The active tab is circled by paisa's ring, which draws itself in when you switch (styles.css,
- * "Tab dock"). Replaces the header's tab row and the floating add button, both hidden in the app.
+ * The active tab is circled by paisa's ring, which draws itself in when you switch, with the page's
+ * name under it (styles.css, "Tab dock"). Only the active tab is named, so the dock stays small. Replaces the header's tab row and the floating add button, both hidden in the app.
  */
 
 const TABS = [
@@ -29,7 +29,8 @@ export function TabBar({ unread = 0 }: { unread?: number }) {
   return (
     <nav
       aria-label="Pages"
-      className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-(--p-line) bg-(--p-surface) px-2.5 py-2 shadow-(--p-shadow-floating)"
+      data-tab-dock
+      className="fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex -translate-x-1/2 items-start gap-1.5 rounded-[34px] border border-(--p-line) bg-(--p-surface) px-2.5 pt-2 pb-1.5 shadow-(--p-shadow-floating)"
     >
       {TABS.map((t) => {
         const active = pathname === t.href;
@@ -40,23 +41,33 @@ export function TabBar({ unread = 0 }: { unread?: number }) {
             replace
             aria-label={t.label + (t.href === "/notifications" && unread > 0 ? `, ${unread} unread` : "")}
             aria-current={active ? "page" : undefined}
-            className="relative grid size-[54px] place-items-center"
+            className="flex w-[54px] flex-col items-center"
           >
-            {/* Keyed by the page, so switching remounts it and the draw-in animation runs again. */}
-            {active && <Ring key={pathname} />}
-            <span
-              key={active ? `on-${pathname}` : "off"}
-              className={`grid size-[42px] place-items-center rounded-full transition-colors ${
-                active ? "tab-pop bg-(--p-surface2) text-(--p-ink)" : "bg-(--p-surface2)/60 text-(--p-fg3)"
-              }`}
-            >
-              <i className={`${t.icon} text-[20px]`} aria-hidden />
-            </span>
-            {t.href === "/notifications" && unread > 0 && (
-              <span className="absolute top-1 right-1 grid h-4 min-w-4 place-items-center rounded-full border-2 border-(--p-surface) bg-(--p-accent) px-1 text-[9px] font-semibold text-white">
-                {unread > 9 ? "9+" : unread}
+            <span className="relative grid size-[50px] place-items-center">
+              {/* Keyed by the page, so switching remounts it and the draw-in animation runs again. */}
+              {active && <Ring key={pathname} />}
+              <span
+                key={active ? `on-${pathname}` : "off"}
+                className={`grid size-[40px] place-items-center rounded-full transition-colors ${
+                  active ? "tab-pop bg-(--p-surface2) text-(--p-ink)" : "bg-(--p-surface2)/60 text-(--p-fg3)"
+                }`}
+              >
+                <i className={`${t.icon} text-[19px]`} aria-hidden />
               </span>
-            )}
+              {t.href === "/notifications" && unread > 0 && (
+                <span className="absolute top-0.5 right-0.5 grid h-4 min-w-4 place-items-center rounded-full border-2 border-(--p-surface) bg-(--p-accent) px-1 text-[9px] font-semibold text-white">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              )}
+            </span>
+            {/* The page's name, under the ring; the link's label already says it to screen readers. */}
+            <span aria-hidden className="mt-px h-3 text-[10px] leading-3 font-medium whitespace-nowrap text-(--p-ink)">
+              {active && (
+                <span key={pathname} className="tab-label block">
+                  {t.label}
+                </span>
+              )}
+            </span>
           </Link>
         );
       })}
@@ -64,7 +75,7 @@ export function TabBar({ unread = 0 }: { unread?: number }) {
         type="button"
         aria-label="Add"
         onClick={() => openModal("Spend")}
-        className="tab-press ml-1 grid size-[50px] place-items-center rounded-full bg-(--p-primary) text-(--p-onPrimary)"
+        className="tab-press mt-px ml-1 grid size-[48px] place-items-center rounded-full bg-(--p-primary) text-(--p-onPrimary)"
       >
         <i className="ri-add-line text-[26px]" aria-hidden />
       </button>

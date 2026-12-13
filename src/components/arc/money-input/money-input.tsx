@@ -92,10 +92,17 @@ function currencyInfo(code: string, locale: string): CurrencyInfo {
   return info;
 }
 
-function localeSymbols(locale: string) {
-  const parts = new Intl.NumberFormat(locale, { numberingSystem: "latn" }).formatToParts(12345.6);
-  return { group: parts.find(part => part.type === "group")?.value ?? ",", decimal: parts.find(part => part.type === "decimal")?.value ?? "." };
+type Symbols = { group: string; decimal: string; /** Digits in the groups after the first three: 3, or 2 for lakh-style en-IN (9,99,99,999). */ secondary: number };
+function localeSymbols(locale: string): Symbols {
+  const format = new Intl.NumberFormat(locale, { numberingSystem: "latn" });
+  const parts = format.formatToParts(12345.6);
+  // 12345678 → "12,345,678" or "1,23,45,678": the second integer group's length is the secondary grouping.
+  const ints = format.formatToParts(12345678).filter(part => part.type === "integer");
+  const secondary = ints.length > 2 ? ints[ints.length - 2]!.value.length : 3;
+  return { group: parts.find(part => part.type === "group")?.value ?? ",", decimal: parts.find(part => part.type === "decimal")?.value ?? ".", secondary };
 }
+/** True when a group separator follows the digit at `place` (counted from the ones column, 0-based). */
+const groupsAfter = (place: number, secondary: number) => place === 3 || (place > 3 && (place - 3) % secondary === 0);
 
 /* A draft is the amount as typed in a canonical form: digits with an optional ".", such as "1234.5". */
 const pow10 = (digits: number) => 10 ** digits;
@@ -119,15 +126,17 @@ function convertDraft(draft: string, digits: number) {
   return fraction === undefined ? whole : `${whole}.${fraction.slice(0, digits)}`;
 }
 
-function groupInteger(whole: string, group: string) { return whole.replace(/\B(?=(\d{3})+(?!\d))/g, group); }
-function displayOf(draft: string, symbols: { group: string; decimal: string }) {
+function groupInteger(whole: string, symbols: Symbols) {
+  return [...whole].map((char, index) => { const place = whole.length - 1 - index; return place > 0 && groupsAfter(place, symbols.secondary) ? char + symbols.group : char; }).join("");
+}
+function displayOf(draft: string, symbols: Symbols) {
   if (!draft) return "";
   const [whole = "", fraction] = draft.split(".");
-  return groupInteger(whole, symbols.group) + (fraction !== undefined ? symbols.decimal + fraction : "");
+  return groupInteger(whole, symbols) + (fraction !== undefined ? symbols.decimal + fraction : "");
 }
 
 /** Columns keyed by place value, so 9 → 10 keeps the ones column the ones column. Missing fraction digits are ghosts that hold their width. */
-function partsOf(draft: string, digits: number, symbols: { group: string; decimal: string }): Part[] {
+function partsOf(draft: string, digits: number, symbols: Symbols): Part[] {
   const [whole = "", fraction] = draft ? draft.split(".") : [];
   const parts: Part[] = [];
   const intDigits = whole || "0";
@@ -135,7 +144,7 @@ function partsOf(draft: string, digits: number, symbols: { group: string; decima
   [...intDigits].forEach((char, index) => {
     const place = intDigits.length - 1 - index;
     parts.push({ key: `i${place}`, char, ghost: ghostInt });
-    if (place > 0 && place % 3 === 0) parts.push({ key: `g${place}`, char: symbols.group, ghost: ghostInt });
+    if (place > 0 && groupsAfter(place, symbols.secondary)) parts.push({ key: `g${place}`, char: symbols.group, ghost: ghostInt });
   });
   if (digits) {
     parts.push({ key: "d", char: symbols.decimal, ghost: fraction === undefined });

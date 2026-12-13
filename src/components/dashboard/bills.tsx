@@ -12,6 +12,7 @@ import { formatINR } from "@/lib/money";
 import type { DashboardData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/stores/ui";
+import { HelpTip } from "./help-tip";
 import { EmptyState, Panel, SectionHeader } from "./primitives";
 
 const LIMIT = 6;
@@ -40,6 +41,7 @@ export function Bills({ data }: { data: DashboardData }) {
     >
       <SectionHeader
         title="Coming up"
+        help={<HelpTip topic="bills" />}
         right={
           <div className="flex items-center gap-4">
             <Tooltip content="Add reminder">
@@ -150,7 +152,7 @@ export function Bills({ data }: { data: DashboardData }) {
                         type="button"
                         role="checkbox"
                         aria-checked={b.paid}
-                        aria-label={`Mark ${b.name} due ${dayMonth(b.dueOn)} ${b.paid ? "unpaid" : "paid"}`}
+                        aria-label={`Paid: ${b.name}, due ${dayMonth(b.dueOn)}`}
                         title={b.paid ? "Mark unpaid" : "Mark paid"}
                         disabled={busy}
                         onClick={() =>

@@ -29,6 +29,8 @@ export async function setupNative(navigate: NavigateFunction) {
     }
     const path = window.location.pathname;
     if (path === APP_HOME || path === "/welcome" || path === "/") void CapApp.exitApp();
+    // Onboarding's budget step: back means "not now", like its Skip.
+    else if (path === "/first-budget") void navigate(APP_HOME, { replace: true });
     else if (window.history.length > 1) void navigate(-1);
     else void navigate(APP_HOME, { replace: true });
   });

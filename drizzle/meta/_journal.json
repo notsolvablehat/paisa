@@ -36,6 +36,13 @@
       "when": 1797090336683,
       "tag": "0004_goal_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797139142623,
+      "tag": "0005_contact_message",
+      "breakpoints": true
     }
   ]
 }

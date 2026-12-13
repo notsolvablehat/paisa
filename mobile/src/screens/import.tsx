@@ -27,6 +27,7 @@ type Step =
 export function ImportScreen() {
   const navigate = useNavigate();
   const update = useApp((s) => s.update);
+  const mode = useApp((s) => s.mode);
   const email = useApp((s) => s.user?.email);
   const resetSession = useResetSession();
   const [step, setStep] = useState<Step>({ kind: "loading" });
@@ -74,13 +75,19 @@ export function ImportScreen() {
       () => null,
     );
     if (!res?.ok) {
-      setStep({ kind: "error", message: "Couldn't delete the account on the server. Your phone copy is safe; try again from Storage & backup later." });
+      setStep({ kind: "error", message: "Couldn't delete the account on the server. Your phone copy is safe; you can delete the account later on paisa's website." });
       return;
     }
     await finish(false);
   };
 
   const cancel = async () => {
+    // Started from Storage & backup in server mode: stay signed in and go back to the app.
+    if (mode === "remote") {
+      await update({ pending: null });
+      void navigate(APP_HOME, { replace: true });
+      return;
+    }
     await signOut();
     await update({ pending: null });
     void navigate("/", { replace: true });

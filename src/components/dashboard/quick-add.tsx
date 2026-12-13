@@ -14,9 +14,11 @@ import {
   addSpend,
   contributeToGoal,
   createCategory,
+  updateIncome,
   updateSpend,
 } from "@/server/actions";
 import { useAction } from "@/hooks/use-dashboard";
+import { useFinePointer } from "@/hooks/use-fine-pointer";
 import {
   CUSTOM_COLORS,
   CUSTOM_ICONS,
@@ -34,6 +36,7 @@ import {
   toISO,
 } from "@/lib/dates";
 import { formatINR, MAX_PAISE } from "@/lib/money";
+import { categoryForName } from "@/lib/finance";
 import type { DashboardData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useUI, type Mode } from "@/stores/ui";
@@ -63,16 +66,31 @@ const dateToIso = (dt: Date) =>
 export function QuickAdd({ data }: { data: DashboardData }) {
   const modal = useUI((s) => s.modal);
   const closeModal = useUI((s) => s.closeModal);
-  const editing = Boolean(modal.prefill.editTxId);
+  const editingSpend = Boolean(modal.prefill.editTxId);
+  const editingIncome = Boolean(modal.prefill.editIncomeId);
+  // The shortcut only means something with a keyboard; touch screens and the app get no hint.
+  const keys = useFinePointer();
 
   return (
     <Dialog open={modal.open} onOpenChange={(open) => !open && closeModal()}>
       <DialogContent
-        title={editing ? "Edit spend" : "Quick add"}
-        description={editing ? undefined : "Ctrl K opens this from anywhere."}
-        // Overflow stays visible on tall screens so dropdown lists aren't clipped, except while the
-        // (long) loan form is showing: then the dialog must scroll or its buttons fall off-screen.
-        className="w-[min(calc(100vw-32px),560px)]! [@media(min-height:720px)]:not-has-[[data-loan]]:overflow-visible!"
+        title={
+          editingSpend
+            ? "Edit spend"
+            : editingIncome
+              ? "Edit income"
+              : "Quick add"
+        }
+        description={
+          editingSpend || editingIncome || !keys
+            ? undefined
+            : "Ctrl/⌘ K opens this from anywhere."
+        }
+        // Pinned near the top like a command palette, so switching tabs grows the dialog downwards
+        // instead of moving the tabs. Overflow stays visible on tall screens so dropdown lists aren't
+        // clipped, except while a long part (loan, new category) is open: then the dialog scrolls, or
+        // its buttons would fall off-screen.
+        className="mt-[max(16px,min(10dvh,96px))]! mb-auto! w-[min(calc(100vw-32px),560px)]! max-h-[calc(100dvh-max(16px,min(10dvh,96px))-16px)]! [@media(min-height:800px)]:not-has-[[data-tall]]:overflow-visible!"
         // The form focuses the amount itself; skip Radix's "first focusable" default.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
@@ -85,7 +103,10 @@ export function QuickAdd({ data }: { data: DashboardData }) {
 function QuickAddForm({ data }: { data: DashboardData }) {
   const { mode: initialMode, prefill } = useUI((s) => s.modal);
   const closeModal = useUI((s) => s.closeModal);
-  const editing = Boolean(prefill.editTxId);
+  const setGoalDialogOpen = useUI((s) => s.setGoalDialogOpen);
+  const editingSpend = Boolean(prefill.editTxId);
+  const editingIncome = Boolean(prefill.editIncomeId);
+  const editing = editingSpend || editingIncome;
 
   const openGoals = data.goals.filter(
     (g) => !g.paused && g.assigned < g.target,
@@ -100,7 +121,9 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const [amount, setAmount] = useState<number | null>(prefill.amount ?? null);
   const [note, setNote] = useState(prefill.note ?? "");
   const [cat, setCat] = useState(defaultCat);
-  const [source, setSource] = useState<IncomeSource>("Salary");
+  const [source, setSource] = useState<IncomeSource>(
+    prefill.source ?? "Salary",
+  );
   const [goalId, setGoalId] = useState(
     prefill.goalId ?? openGoals[0]?.id ?? "",
   );
@@ -111,6 +134,13 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const [firstDue, setFirstDue] = useState<string | null>(null);
   const [remName, setRemName] = useState("");
   const [remRec, setRemRec] = useState<Recurrence>("Monthly");
+  // A reminder's category follows its name ("Rent" → Rent) until one is picked by hand.
+  const billsCat = data.categories.find(
+    (c) => c.name.toLowerCase() === "bills",
+  )?.id;
+  const [remCat, setRemCat] = useState<string | null>(null);
+  const remCategory =
+    remCat ?? categoryForName(remName, data.categories) ?? billsCat ?? "";
   const [custom, setCustom] = useState(false);
   const [cName, setCName] = useState("");
   const [cIcon, setCIcon] = useState<(typeof CUSTOM_ICONS)[number]>(
@@ -123,15 +153,21 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const [error, setError] = useState<string | undefined>();
   const amountRef = useRef<HTMLInputElement>(null);
 
-  // Typing should go straight into the amount, like a command palette.
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Typing should go straight into the amount, like a command palette (a reminder starts with its name).
   useEffect(() => {
-    const id = requestAnimationFrame(() => amountRef.current?.focus());
+    const id = requestAnimationFrame(() =>
+      (initialMode === "Reminder" ? nameRef : amountRef).current?.focus(),
+    );
     return () => cancelAnimationFrame(id);
-  }, []);
+  }, [initialMode]);
 
   const effectiveDate =
     date ?? (mode === "Reminder" ? addDays(data.today, 7) : data.today);
-  const isLoan = mode === "Income" && source === "Loan";
+  // Editing a loan changes only the entry itself: its repayment reminders were set up when it was added.
+  const isLoan = mode === "Income" && source === "Loan" && !editingIncome;
+  const noGoals = mode === "Goal contribution" && openGoals.length === 0;
   const nInstalments = Number(count);
   const instalment =
     repay ??
@@ -140,6 +176,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
 
   const spend = useAction(addSpend, { success: "Spend added" });
   const edit = useAction(updateSpend, { success: "Changes saved" });
+  const editInc = useAction(updateIncome, { success: "Changes saved" });
   const inc = useAction(addIncome, {
     success: (_, i) =>
       !i.loan
@@ -159,6 +196,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const pending =
     spend.isPending ||
     edit.isPending ||
+    editInc.isPending ||
     inc.isPending ||
     contrib.isPending ||
     bill.isPending;
@@ -183,6 +221,14 @@ function QuickAddForm({ data }: { data: DashboardData }) {
       const input = { amount, categoryId: cat, note: n, date: effectiveDate };
       if (editing) await edit.mutateAsync({ ...input, id: prefill.editTxId! });
       else await spend.mutateAsync(input);
+    } else if (mode === "Income" && editingIncome) {
+      await editInc.mutateAsync({
+        id: prefill.editIncomeId!,
+        amount,
+        source,
+        note: n,
+        date: effectiveDate,
+      });
     } else if (mode === "Income") {
       if (isLoan) {
         if (
@@ -225,6 +271,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
         amount,
         dueOn: effectiveDate,
         recurrence: remRec,
+        categoryId: remCategory || undefined,
       });
     }
     closeModal();
@@ -236,7 +283,9 @@ function QuickAddForm({ data }: { data: DashboardData }) {
         ? "Save changes"
         : "Add spend"
       : mode === "Income"
-        ? "Add income"
+        ? editing
+          ? "Save changes"
+          : "Add income"
         : mode === "Goal contribution"
           ? "Assign to goal"
           : "Add reminder";
@@ -264,275 +313,341 @@ function QuickAddForm({ data }: { data: DashboardData }) {
         />
       )}
 
-      <MoneyInput
-        ref={amountRef}
-        label="Amount"
-        currency="INR"
-        currencies={["INR"]}
-        locale="en-IN"
-        value={amount}
-        onValueChange={(v) => {
-          setAmount(v);
-          setError(undefined);
-        }}
-        max={MAX_PAISE}
-        quickAdd={mode === "Reminder" ? [] : [100, 500, 1000]}
-        error={error}
-      />
-
-      {mode === "Spend" && (
-        <div className="flex flex-col gap-2">
-          <MorphSelect
-            label="Category"
-            items={categoryItems}
-            value={cat}
-            onValueChange={(v) => setCat(v)}
-            searchable
-            searchPlaceholder="Search categories"
-          />
-          <button
-            type="button"
-            onClick={() => setCustom(!custom)}
-            aria-expanded={custom}
-            className="-my-2 self-start py-2 text-[13px] font-medium text-(--p-accent) hover:underline"
-          >
-            {custom ? "Cancel new category" : "+ Create a custom category"}
-          </button>
-          {custom && (
-            <div className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-(--p-line) bg-(--p-surface2) p-3.5">
+      {/* Every tab gets the tallest one's height (Reminder), so switching tabs doesn't resize the dialog. */}
+      <div
+        className={cn(
+          "flex flex-col",
+          !editing && "min-h-[548px] sm:min-h-[465px]",
+        )}
+      >
+        {noGoals ? (
+          // Nothing to assign to yet: the only way forward is making a goal.
+          <div className="flex flex-col items-start gap-3 rounded-[var(--radius-control)] border border-(--p-line) bg-(--p-surface2) p-4">
+            <p className="text-sm text-(--p-fg2)">
+              {data.goals.length === 0
+                ? "You have no goals yet. Make one, like a phone or a trip, then put money towards it here."
+                : "Your goals are all paused or fully funded. Make a new one to put money towards it."}
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                closeModal();
+                setGoalDialogOpen(true);
+              }}
+            >
+              <i className="ri-add-line text-[16px]" aria-hidden />
+              Create a goal
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5">
+            {mode === "Reminder" && (
               <Input
-                label="Category name"
-                value={cName}
-                maxLength={40}
-                onChange={(e) => setCName(e.target.value)}
+                ref={nameRef}
+                label="What is it?"
+                placeholder="e.g. Rent, car insurance"
+                value={remName}
+                maxLength={80}
+                onChange={(e) => setRemName(e.target.value)}
               />
-              <div
-                className="flex flex-wrap items-center gap-1.5"
-                role="radiogroup"
-                aria-label="Icon"
-              >
-                {CUSTOM_ICONS.map((i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    role="radio"
-                    aria-label={i.replace(/^ri-|-line$/g, "")}
-                    aria-checked={cIcon === i}
-                    onClick={() => setCIcon(i)}
-                    className={cn(
-                      "grid size-9 place-items-center rounded-full border bg-(--p-surface)",
-                      cIcon === i ? "border-(--p-ink)" : "border-(--p-line)",
-                    )}
+            )}
+
+            <MoneyInput
+              ref={amountRef}
+              label="Amount"
+              currency="INR"
+              currencies={["INR"]}
+              locale="en-IN"
+              value={amount}
+              onValueChange={(v) => {
+                setAmount(v);
+                setError(undefined);
+              }}
+              max={MAX_PAISE}
+              quickAdd={mode === "Reminder" ? [] : [100, 500, 1000]}
+              error={error}
+            />
+
+            {mode === "Spend" && (
+              <div className="flex flex-col gap-2">
+                <MorphSelect
+                  label="Category"
+                  items={categoryItems}
+                  value={cat}
+                  onValueChange={(v) => setCat(v)}
+                  searchable
+                  searchPlaceholder="Search categories"
+                />
+                <button
+                  type="button"
+                  onClick={() => setCustom(!custom)}
+                  aria-expanded={custom}
+                  className="-my-2 self-start py-2 text-[13px] font-medium text-(--p-accent) hover:underline"
+                >
+                  {custom
+                    ? "Cancel new category"
+                    : "+ Create a custom category"}
+                </button>
+                {custom && (
+                  <div
+                    data-tall
+                    className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-(--p-line) bg-(--p-surface2) p-3.5"
                   >
-                    <i
-                      className={cn(i, "text-[16px]")}
-                      style={{ color: cColor }}
-                      aria-hidden
+                    <Input
+                      label="Category name"
+                      value={cName}
+                      maxLength={40}
+                      onChange={(e) => setCName(e.target.value)}
                     />
-                  </button>
-                ))}
+                    <div
+                      className="flex flex-wrap items-center gap-1.5"
+                      role="radiogroup"
+                      aria-label="Icon"
+                    >
+                      {CUSTOM_ICONS.map((i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          role="radio"
+                          aria-label={i.replace(/^ri-|-line$/g, "")}
+                          aria-checked={cIcon === i}
+                          onClick={() => setCIcon(i)}
+                          className={cn(
+                            "grid size-9 place-items-center rounded-full border bg-(--p-surface)",
+                            cIcon === i
+                              ? "border-(--p-ink)"
+                              : "border-(--p-line)",
+                          )}
+                        >
+                          <i
+                            className={cn(i, "text-[16px]")}
+                            style={{ color: cColor }}
+                            aria-hidden
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <div
+                      className="flex flex-wrap items-center gap-2"
+                      role="radiogroup"
+                      aria-label="Colour"
+                    >
+                      {CUSTOM_COLORS.map((col) => (
+                        <button
+                          key={col}
+                          type="button"
+                          role="radio"
+                          aria-label={`Colour ${col}`}
+                          aria-checked={cColor === col}
+                          onClick={() => setCColor(col)}
+                          className="size-6 rounded-full"
+                          style={{
+                            background: col,
+                            boxShadow:
+                              cColor === col
+                                ? `0 0 0 2px var(--p-surface2), 0 0 0 4px ${col}`
+                                : "none",
+                          }}
+                        />
+                      ))}
+                      <div className="ml-auto">
+                        <ActionButton
+                          type="button"
+                          label="Create category"
+                          pendingLabel="Creating"
+                          successLabel="Created"
+                          disabled={!cName.trim()}
+                          onAction={async () => {
+                            const id = await newCat.mutateAsync({
+                              name: cName.trim(),
+                              icon: cIcon,
+                              color: cColor,
+                            });
+                            setCat(id);
+                            setCName("");
+                            setTimeout(() => setCustom(false), 900);
+                          }}
+                          onActionError={() => {}}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <div
-                className="flex flex-wrap items-center gap-2"
-                role="radiogroup"
-                aria-label="Colour"
+            )}
+
+            {mode === "Income" && editingIncome && source === "Loan" ? (
+              <p className="text-[13px] text-(--p-fg2)">
+                A loan. Its repayment reminders stay as they are; change them
+                under Reminders.
+              </p>
+            ) : (
+              mode === "Income" && (
+                <MorphSelect
+                  label="Source"
+                  // An existing entry can't become a loan here: a loan needs its repayment plan.
+                  items={INCOME_SOURCES.filter(
+                    (k) => !editingIncome || k !== "Loan",
+                  ).map((k) => ({
+                    value: k,
+                    label: k,
+                    icon: (
+                      <i
+                        className={SOURCE_META[k].icon}
+                        style={{ color: SOURCE_META[k].color }}
+                        aria-hidden
+                      />
+                    ),
+                  }))}
+                  value={source}
+                  onValueChange={(v) => setSource(v as IncomeSource)}
+                  searchable={false}
+                />
+              )
+            )}
+
+            {isLoan && (
+              <fieldset
+                data-tall
+                className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-(--p-line) bg-(--p-surface2) p-3.5"
               >
-                {CUSTOM_COLORS.map((col) => (
-                  <button
-                    key={col}
-                    type="button"
-                    role="radio"
-                    aria-label={`Colour ${col}`}
-                    aria-checked={cColor === col}
-                    onClick={() => setCColor(col)}
-                    className="size-6 rounded-full"
-                    style={{
-                      background: col,
-                      boxShadow:
-                        cColor === col
-                          ? `0 0 0 2px var(--p-surface2), 0 0 0 4px ${col}`
-                          : "none",
-                    }}
+                <legend className="sr-only">Repayment</legend>
+                <p className="text-[13px] text-(--p-fg2)">
+                  Repayment — we&apos;ll add a reminder for each instalment.
+                </p>
+                <Input
+                  label="Lender"
+                  placeholder="e.g. Bank, app or friend"
+                  value={lender}
+                  maxLength={60}
+                  onChange={(e) => setLender(e.target.value)}
+                />
+                <MoneyInput
+                  label="Repay per instalment"
+                  currency="INR"
+                  currencies={["INR"]}
+                  locale="en-IN"
+                  quickAdd={[]}
+                  value={instalment}
+                  onValueChange={setRepay}
+                  max={MAX_PAISE}
+                />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Instalments (monthly)"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={60}
+                    value={count}
+                    onChange={(e) => setCount(e.target.value)}
                   />
-                ))}
-                <div className="ml-auto">
-                  <ActionButton
+                  <DatePicker
                     type="button"
-                    label="Create category"
-                    pendingLabel="Creating"
-                    successLabel="Created"
-                    disabled={!cName.trim()}
-                    onAction={async () => {
-                      const id = await newCat.mutateAsync({
-                        name: cName.trim(),
-                        icon: cIcon,
-                        color: cColor,
-                      });
-                      setCat(id);
-                      setCName("");
-                      setTimeout(() => setCustom(false), 900);
-                    }}
-                    onActionError={() => {}}
+                    label="First repayment due"
+                    value={isoToDate(loanFirstDue)}
+                    onChange={(d) => d && setFirstDue(dateToIso(d))}
+                    minDate={isoToDate(effectiveDate)}
+                    locale="en-IN"
+                    format={{ day: "numeric", month: "short", year: "numeric" }}
+                  />
+                </div>
+                {instalment && nInstalments >= 1 && nInstalments <= 60 && (
+                  <p className="text-xs text-(--p-fg3)">
+                    {nInstalments === 1
+                      ? `${formatINR(instalment)} due ${dayMonth(loanFirstDue)}.`
+                      : `${nInstalments} × ${formatINR(instalment)}, monthly from ${dayMonth(loanFirstDue)} — ${formatINR(instalment * nInstalments)} in all.`}
+                    {repay != null &&
+                    amount &&
+                    instalment * nInstalments > amount
+                      ? ` That's ${formatINR(instalment * nInstalments - amount)} more than you borrowed.`
+                      : ""}
+                  </p>
+                )}
+              </fieldset>
+            )}
+
+            {mode === "Goal contribution" && (
+              <MorphSelect
+                label="Goal"
+                items={openGoals.map((g) => ({
+                  value: g.id,
+                  label: g.name,
+                  meta: `${formatINR(g.target - g.assigned)} to go`,
+                  icon: <i className="ri-flag-2-line" aria-hidden />,
+                }))}
+                value={goalId}
+                onValueChange={(v) => setGoalId(v)}
+                panelWidth={360}
+              />
+            )}
+
+            {mode === "Reminder" && (
+              <div className="flex flex-col gap-3">
+                <MorphSelect
+                  label="Category"
+                  items={categoryItems}
+                  value={remCategory}
+                  onValueChange={(v) => setRemCat(v)}
+                  searchable
+                  searchPlaceholder="Search categories"
+                />
+                <div className="flex items-center gap-3">
+                  <span className="text-sm font-medium">Repeats</span>
+                  <Segmented<Recurrence>
+                    fill
+                    className="flex-1"
+                    ariaLabel="Repeats"
+                    options={RECURRENCES}
+                    value={remRec}
+                    onChange={setRemRec}
                   />
                 </div>
               </div>
-            </div>
-          )}
-        </div>
-      )}
+            )}
 
-      {mode === "Income" && (
-        <MorphSelect
-          label="Source"
-          items={INCOME_SOURCES.map((k) => ({
-            value: k,
-            label: k,
-            icon: (
-              <i
-                className={SOURCE_META[k].icon}
-                style={{ color: SOURCE_META[k].color }}
-                aria-hidden
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
+              <DatePicker
+                type="button"
+                label={mode === "Reminder" ? "Due date" : "Date"}
+                value={isoToDate(effectiveDate)}
+                onChange={(d) => d && setDate(dateToIso(d))}
+                minDate={
+                  mode === "Reminder" ? isoToDate(data.today) : undefined
+                }
+                maxDate={
+                  mode === "Reminder" ? undefined : isoToDate(data.today)
+                }
+                locale="en-IN"
+                format={{ day: "numeric", month: "short", year: "numeric" }}
               />
-            ),
-          }))}
-          value={source}
-          onValueChange={(v) => setSource(v as IncomeSource)}
-          searchable={false}
-        />
-      )}
-
-      {isLoan && (
-        <fieldset
-          data-loan
-          className="flex flex-col gap-3 rounded-[var(--radius-control)] border border-(--p-line) bg-(--p-surface2) p-3.5"
-        >
-          <legend className="sr-only">Repayment</legend>
-          <p className="text-[13px] text-(--p-fg2)">
-            Repayment — we&apos;ll add a reminder for each instalment.
-          </p>
-          <Input
-            label="Lender"
-            placeholder="e.g. Bank, app or friend"
-            value={lender}
-            maxLength={60}
-            onChange={(e) => setLender(e.target.value)}
-          />
-          <MoneyInput
-            label="Repay per instalment"
-            currency="INR"
-            currencies={["INR"]}
-            locale="en-IN"
-            quickAdd={[]}
-            value={instalment}
-            onValueChange={setRepay}
-            max={MAX_PAISE}
-          />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Input
-              label="Instalments (monthly)"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={60}
-              value={count}
-              onChange={(e) => setCount(e.target.value)}
-            />
-            <DatePicker
-              type="button"
-              label="First repayment due"
-              value={isoToDate(loanFirstDue)}
-              onChange={(d) => d && setFirstDue(dateToIso(d))}
-              minDate={isoToDate(effectiveDate)}
-              locale="en-IN"
-              format={{ day: "numeric", month: "short", year: "numeric" }}
-            />
+              <Input
+                label="Note"
+                placeholder="Optional"
+                value={note}
+                maxLength={120}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </div>
           </div>
-          {instalment && nInstalments >= 1 && nInstalments <= 60 && (
-            <p className="text-xs text-(--p-fg3)">
-              {nInstalments === 1
-                ? `${formatINR(instalment)} due ${dayMonth(loanFirstDue)}.`
-                : `${nInstalments} × ${formatINR(instalment)}, monthly from ${dayMonth(loanFirstDue)} — ${formatINR(instalment * nInstalments)} in all.`}
-              {repay != null && amount && instalment * nInstalments > amount
-                ? ` That's ${formatINR(instalment * nInstalments - amount)} more than you borrowed.`
-                : ""}
-            </p>
-          )}
-        </fieldset>
-      )}
-
-      {mode === "Goal contribution" &&
-        (openGoals.length === 0 ? (
-          <p className="text-[13px] text-(--p-fg3)">
-            No open goals. Create one under Wishlist.
-          </p>
-        ) : (
-          <MorphSelect
-            label="Goal"
-            items={openGoals.map((g) => ({
-              value: g.id,
-              label: g.name,
-              meta: `${formatINR(g.target - g.assigned)} to go`,
-              icon: <i className="ri-flag-2-line" aria-hidden />,
-            }))}
-            value={goalId}
-            onValueChange={(v) => setGoalId(v)}
-            panelWidth={360}
-          />
-        ))}
-
-      {mode === "Reminder" && (
-        <div className="flex flex-col gap-3">
-          <Input
-            label="What is it?"
-            placeholder="e.g. Car insurance"
-            value={remName}
-            maxLength={80}
-            onChange={(e) => setRemName(e.target.value)}
-          />
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium">Repeats</span>
-            <Segmented<Recurrence>
-              fill
-              className="flex-1"
-              ariaLabel="Repeats"
-              options={RECURRENCES}
-              value={remRec}
-              onChange={setRemRec}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,200px)_minmax(0,1fr)]">
-        <DatePicker
-          type="button"
-          label={mode === "Reminder" ? "Due date" : "Date"}
-          value={isoToDate(effectiveDate)}
-          onChange={(d) => d && setDate(dateToIso(d))}
-          minDate={mode === "Reminder" ? isoToDate(data.today) : undefined}
-          maxDate={mode === "Reminder" ? undefined : isoToDate(data.today)}
-          locale="en-IN"
-          format={{ day: "numeric", month: "short", year: "numeric" }}
-        />
-        <Input
-          label="Note"
-          placeholder="Optional"
-          value={note}
-          maxLength={120}
-          onChange={(e) => setNote(e.target.value)}
-        />
+        )}
       </div>
 
       <div className="flex items-center justify-end gap-2 border-t border-(--p-line) pt-4">
-        <span className="mr-auto text-xs text-(--p-fg3) max-sm:hidden">
-          Enter to save
-        </span>
+        {!noGoals && (
+          <span className="mr-auto hidden text-xs text-(--p-fg3) [@media(hover:hover)_and_(pointer:fine)]:inline">
+            Enter to save
+          </span>
+        )}
         <Button type="button" variant="ghost" onClick={closeModal}>
           Cancel
         </Button>
-        <Button type="submit" loading={pending}>
-          {saveLabel}
-        </Button>
+        {!noGoals && (
+          <Button type="submit" loading={pending}>
+            {saveLabel}
+          </Button>
+        )}
       </div>
     </form>
   );

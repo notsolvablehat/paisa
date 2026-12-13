@@ -10,6 +10,9 @@ import { requireUserId, UnauthorizedError } from "@/server/session";
  */
 export async function POST(req: NextRequest) {
   try {
+    // Only the app calls this, with its bearer token. A session cookie alone isn't enough, so no
+    // other page can ride a signed-in browser into this (deleting or replacing everything, no password).
+    if (!/^Bearer\s/i.test(req.headers.get("authorization") ?? "")) throw new UnauthorizedError();
     const userId = await requireUserId();
     const body = (await req.json().catch(() => null)) as { confirm?: unknown } | null;
     if (body?.confirm !== "delete") {

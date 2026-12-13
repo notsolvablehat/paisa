@@ -4,9 +4,15 @@ import { useMemo } from "react";
 import { setBalance, updateBudget } from "@/server/actions";
 import { useAction } from "@/hooks/use-dashboard";
 import { longDay, monthLabel, MONTHS_LONG, parseISO } from "@/lib/dates";
-import { budgetNotes, categoryRows, type Summary } from "@/lib/finance";
+import {
+  beforeStart,
+  budgetNotes,
+  categoryRows,
+  type Summary,
+} from "@/lib/finance";
 import { formatINR, NO_DATA, formatNumber } from "@/lib/money";
 import type { DashboardData } from "@/lib/types";
+import { HelpTip, type HelpTopic } from "./help-tip";
 import { AmountEdit, Panel, TapOrClick } from "./primitives";
 
 const B = ({ children }: { children: React.ReactNode }) => (
@@ -18,6 +24,8 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
   const saveBudget = useAction(updateBudget, { success: "Budget set" });
   // A new account has no budget yet: ask for one instead of showing a made-up number.
   const noBudget = data.settings.monthlyBudget === 0 && s.phase !== "past";
+  // A month before they started: today's budget doesn't apply backwards.
+  const notStarted = beforeStart(data);
   const notes = useMemo(
     () =>
       budgetNotes(
@@ -25,9 +33,11 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
         categoryRows(data.categories, data.transactions),
         data.settings.hardLimit,
         formatINR,
+        data.settings.dailyBudget,
       ),
     [s, data],
   );
+  const overBudget = data.settings.monthlyBudget > 0 && s.budgetLeft < 0;
   const monthName = MONTHS_LONG[parseISO(data.month).m - 1];
   const headline =
     s.phase === "current"
@@ -52,10 +62,30 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
           </span>
           <span>{longDay(data.today)}</span>
         </div>
-        {noBudget ? (
+        {notStarted ? (
           <div>
             <div id="hero-title" className="mb-3 text-[15px] text-(--p-fg2)">
+              {monthLabel(data.month)}
+            </div>
+            <div
+              className="font-display text-[clamp(84px,12cqw,168px)] leading-[.86] font-light tracking-[-.055em] text-(--p-fg3)"
+              aria-hidden
+            >
+              —
+            </div>
+            <p className="mt-6 max-w-[540px] text-sm leading-[1.65] text-pretty text-(--p-fg2)">
+              Nothing to show for {monthName}: you started using paisa in{" "}
+              {monthLabel(data.startedOn!.slice(0, 7))}.
+            </p>
+          </div>
+        ) : noBudget ? (
+          <div>
+            <div
+              id="hero-title"
+              className="mb-3 flex items-center gap-0.5 text-[15px] text-(--p-fg2)"
+            >
               {headline}
+              {s.phase === "current" && <HelpTip topic="safe" />}
             </div>
             <div
               className="font-display text-[clamp(84px,12cqw,168px)] leading-[.86] font-light tracking-[-.055em] text-(--p-fg3)"
@@ -65,8 +95,9 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
             </div>
             <p className="mt-6 max-w-[540px] text-sm leading-[1.65] text-pretty text-(--p-fg2)">
               Set how much you want to spend in {monthName}. paisa takes off
-              bills still due and goal top-ups, then splits the rest over the
-              days left, so this number tells you what you can spend today.
+              bills still due and money for your goals, splits the rest over
+              the days left, and takes off what you spend today, so this
+              number tells you what you can still spend today.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-3 text-sm">
               <span className="text-(--p-fg3)">Monthly budget</span>
@@ -85,8 +116,12 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
           </div>
         ) : (
           <div>
-            <div id="hero-title" className="mb-3 text-[15px] text-(--p-fg2)">
+            <div
+              id="hero-title"
+              className="mb-3 flex items-center gap-0.5 text-[15px] text-(--p-fg2)"
+            >
               {headline}
+              {s.phase === "current" && <HelpTip topic="safe" />}
             </div>
             <div className="flex items-start gap-1 font-display text-[clamp(84px,12cqw,168px)] leading-[.86] font-light tracking-[-.055em]">
               <span className="mt-[.14em] text-[.36em] tracking-normal text-(--p-fg3)">
@@ -97,9 +132,10 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
             <p className="mt-6 max-w-[540px] text-sm leading-[1.65] text-pretty text-(--p-fg2)">
               {s.phase === "current" ? (
                 <>
-                  <B>{formatINR(s.budgetLeft)}</B> left in this month&apos;s
-                  budget, minus <B>{formatINR(s.billsDue)}</B> in bills still
-                  due and <B>{formatINR(s.goalTop)}</B> set aside for goals
+                  <B>{formatINR(s.startLeft)}</B> left in this month&apos;s
+                  budget{s.todayDaySpent > 0 ? " this morning" : ""}, minus{" "}
+                  <B>{formatINR(s.billsDue)}</B> in bills still due and{" "}
+                  <B>{formatINR(s.goalsTotal)}</B> for goals
                   {s.short > 0 ? (
                     <>
                       {" "}
@@ -107,10 +143,23 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
                       is safe to spend for the <B>{s.daysLeft}</B>{" "}
                       {s.daysLeft === 1 ? "day" : "days"} left.
                     </>
-                  ) : (
+                  ) : s.todayDaySpent === 0 ? (
                     <>
                       , divided by the <B>{s.daysLeft}</B>{" "}
                       {s.daysLeft === 1 ? "day" : "days"} left.
+                    </>
+                  ) : s.overToday > 0 ? (
+                    <>
+                      , gives you <B>{formatINR(s.allowance)}</B> for today.
+                      You&apos;ve spent <B>{formatINR(s.todayDaySpent)}</B>,{" "}
+                      <B>{formatINR(s.overToday)}</B> over, so the coming days
+                      get a little less.
+                    </>
+                  ) : (
+                    <>
+                      , gives you <B>{formatINR(s.allowance)}</B> for today.
+                      You&apos;ve spent <B>{formatINR(s.todayDaySpent)}</B> of
+                      it so far.
                     </>
                   )}
                 </>
@@ -130,14 +179,14 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
             </p>
           </div>
         )}
-        <div className={noBudget ? "hidden" : undefined}>
+        <div className={noBudget || notStarted ? "hidden" : undefined}>
           <div
             className="relative h-1.5 rounded-full bg-(--p-track)"
             role="img"
             aria-label={`${s.usedPct}% of budget used, ${s.elapsedPct}% of month gone`}
           >
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-(--p-ink) transition-[width] duration-500"
+              className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-500 ${overBudget ? "bg-(--p-warn)" : "bg-(--p-ink)"}`}
               style={{ width: `${s.usedPct}%` }}
             />
             <div
@@ -147,8 +196,16 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
           </div>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs text-(--p-fg3)">
             <span className="flex items-center gap-1.5">
-              <span className="h-1 w-2.5 rounded-full bg-(--p-ink)" />
-              {s.usedPct}% of budget used
+              <span
+                className={`h-1 w-2.5 rounded-full ${overBudget ? "bg-(--p-warn)" : "bg-(--p-ink)"}`}
+              />
+              {overBudget ? (
+                <span className="text-(--p-warn)">
+                  {formatINR(-s.budgetLeft)} over budget
+                </span>
+              ) : (
+                `${s.usedPct}% of budget used`
+              )}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-0.5 rounded-full bg-(--p-accent)" />
@@ -176,6 +233,7 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
       >
         <Stat
           label="Current balance"
+          help="balance"
           sub={
             data.balanceKnown ? (
               <>
@@ -183,25 +241,27 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
               </>
             ) : (
               <>
-                <TapOrClick /> to enter what your bank shows
+                Not set yet · <TapOrClick lower /> to enter what your bank shows
               </>
             )
           }
         >
+          {/* Until they enter it, the balance would only count down from ₹0: show "—" instead. */}
           <AmountEdit
-            value={s.balance}
+            value={data.balanceKnown ? s.balance : 0}
             label="Current balance"
             variant="title"
             emptyText={data.balanceKnown ? undefined : NO_DATA}
             onSave={(amount) => saveBalance.mutateAsync({ amount })}
           />
         </Stat>
-        <Stat label="Saved for goals" sub="Virtual, not moved">
+        <Stat label="Saved for goals" help="saved" sub="Virtual, not moved">
           {data.goals.length > 0 ? formatINR(s.earmarked) : NO_DATA}
         </Stat>
         <Stat
           label="Free to spend"
-          sub="Balance − saved"
+          help="free"
+          sub={data.balanceKnown ? "Balance − saved" : "Needs your balance"}
           tone={!data.balanceKnown ? undefined : s.free < 0 ? "warn" : "pos"}
         >
           {data.balanceKnown ? formatINR(s.free) : NO_DATA}
@@ -213,18 +273,23 @@ export function Hero({ data, s }: { data: DashboardData; s: Summary }) {
 
 function Stat({
   label,
+  help,
   sub,
   children,
   tone,
 }: {
   label: string;
+  help: HelpTopic;
   sub: React.ReactNode;
   children: React.ReactNode;
   tone?: "pos" | "warn";
 }) {
   return (
     <Panel className="flex flex-col justify-center">
-      <div className="text-[13px] text-(--p-fg3)">{label}</div>
+      <div className="flex items-center gap-0.5 text-[13px] text-(--p-fg3)">
+        {label}
+        <HelpTip topic={help} align="end" />
+      </div>
       <div
         className={`mt-2 min-w-0 font-display text-[clamp(20px,2.6cqw,32px)] tracking-[-.03em] ${
           tone === "pos"

@@ -32,8 +32,13 @@ export type DashboardData = {
   settings: { monthlyBudget: number; dailyBudget: number; hardLimit: number };
   /** Real balance as of today. */
   balance: number;
-  /** False until the user enters a balance or logs anything: show "—", not ₹0. */
+  /** False until the user enters their balance (settings.balance_set_at): show "—", not a count down from ₹0. */
   balanceKnown: boolean;
+  /**
+   * YYYY-MM-DD the person started using paisa: account creation, or their earliest spend or income if older.
+   * Months before it have nothing to show. Optional: an older server may not send it.
+   */
+  startedOn?: string;
   categories: Category[];
   transactions: Txn[]; // in the viewed month
   income: Income[]; // in the viewed month

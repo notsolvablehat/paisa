@@ -1,3 +1,4 @@
+import { clearPhoneExtras } from "../phone-extras";
 import { appState } from "../state";
 import { api, OFFLINE } from "./remote";
 
@@ -38,10 +39,12 @@ export const signUp = {
   email: (input: { email: string; password: string; name: string }) => authPost("sign-up/email", input),
 };
 
-/** Ends the server session (best effort) and forgets the token. */
+/** Ends the server session (best effort) and forgets the token, and the account's reminders and widget number. */
 export async function signOut() {
   await api("/api/auth/sign-out", { method: "POST", body: "{}" }).catch(() => undefined);
+  const leaving = appState().mode === "remote";
   await appState().update({ token: null, user: null });
+  if (leaving) await clearPhoneExtras();
 }
 
 /**
@@ -59,7 +62,9 @@ export async function deleteAccount(password: string): Promise<string | null> {
     const json = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
     return json?.code === "INVALID_PASSWORD" ? "That password isn't right." : (json?.message ?? "Couldn't delete the account. Try again.");
   }
+  const leaving = appState().mode === "remote";
   await appState().update({ token: null, user: null });
+  if (leaving) await clearPhoneExtras();
   return null;
 }
 

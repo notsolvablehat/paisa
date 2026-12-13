@@ -41,7 +41,7 @@ export interface DateRangePickerProps {
   presets?: DateRangePreset[];
   minDate?: Date;
   maxDate?: Date;
-  /** 0 is Sunday, 1 is Monday. Defaults to 0. */
+  /** 0 is Sunday, 1 is Monday. Defaults to 1 (Monday, as in India). */
   weekStartsOn?: 0 | 1;
   locale?: string;
   /** Force one or two months. `auto` picks two when the boundary is wide enough. */
@@ -263,7 +263,7 @@ function Months({ children, direction, reduced }: { children: ReactNode; directi
     variants={reduced ? fade : slide} initial="enter" animate="center" exit="exit">{children}</motion.div>;
 }
 
-export function DateRangePicker({ value, defaultValue = null, onChange, label = "Date range", placeholder = "Select dates", presets = defaultDateRangePresets, minDate, maxDate, weekStartsOn = 0, locale = "en-US", months = "auto", boundary, className }: DateRangePickerProps) {
+export function DateRangePicker({ value, defaultValue = null, onChange, label = "Date range", placeholder = "Select dates", presets = defaultDateRangePresets, minDate, maxDate, weekStartsOn = 1, locale = "en-US", months = "auto", boundary, className }: DateRangePickerProps) {
   const reduced = useReducedFlag();
   const today = useToday();
   const uid = useId();

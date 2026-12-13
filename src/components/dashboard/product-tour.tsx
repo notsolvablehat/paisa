@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Coachmark } from "coachmark";
 import { cn } from "@/lib/utils";
+import { KeyHint, TapOrClick } from "./primitives";
 
 /**
  * Spotlight tour of the Overview (coachmark), offered from the last welcome
@@ -27,7 +28,7 @@ type Side = "top" | "bottom" | "left" | "right";
 type TourStep = {
   key: string;
   title: string;
-  body: string;
+  body: React.ReactNode;
   side: Side;
   align?: "start" | "center" | "end";
   radius?: number;
@@ -45,7 +46,12 @@ const STEPS: TourStep[] = [
   {
     key: "balance",
     title: "Balance, saved and free",
-    body: "Your balance moves with what you log. Click it to enter what your bank shows right now.",
+    body: (
+      <>
+        Your balance moves with what you log. <TapOrClick /> it to enter what
+        your bank shows right now.
+      </>
+    ),
     side: "left",
     align: "start",
     radius: 24,
@@ -53,7 +59,15 @@ const STEPS: TourStep[] = [
   {
     key: "add",
     title: "Add from anywhere",
-    body: "Spends, income, goal top-ups and bill reminders. Ctrl/⌘ K opens it without the mouse.",
+    body: (
+      <>
+        Spends, income, goal top-ups and bill reminders.{" "}
+        <KeyHint
+          keys="Ctrl/⌘ K opens it without the mouse."
+          touch="Tap + on any page to open it."
+        />
+      </>
+    ),
     side: "bottom",
     align: "end",
     radius: 999,
@@ -61,7 +75,13 @@ const STEPS: TourStep[] = [
   {
     key: "spending",
     title: "See where it went",
-    body: "Spend by day, week, month or year. Category budgets sit right next to it: click one to set it.",
+    body: (
+      <>
+        Spend by day, week, month or year. Category budgets sit right next to
+        it: <TapOrClick lower /> one to set it. The ? next to a heading says
+        what it means.
+      </>
+    ),
     side: "right",
     align: "start",
     radius: 24,

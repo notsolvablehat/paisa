@@ -2,7 +2,7 @@ import { App as CapApp } from "@capacitor/app";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/arc/button/button";
 import { useAppData } from "@/components/dashboard/app-shell";
-import { useSettings } from "../settings-store";
+import { useLaterLaunch, useSettings } from "../settings-store";
 import { Sheet } from "../screens/ui";
 import { askPermission, collectFired, syncReminders } from "./schedule";
 
@@ -10,9 +10,17 @@ import { askPermission, collectFired, syncReminders } from "./schedule";
  * Lives inside the signed-in pages. Re-plans reminders whenever this month's data changes, copies
  * fired ones into the inbox when the app comes back, and asks once whether to turn notifications on.
  */
+
+/**
+ * Something else has the person's attention: a dialog, sheet or menu (Quick add, the tour, the avatar
+ * menu) or a toast (its Undo would be hidden under the sheet). Don't stack the question on top.
+ */
+const busyScreen = () =>
+  !!document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], section[aria-live="polite"] li');
 export function NotificationSync() {
   const { data, summary } = useAppData();
   const { loaded, load, notify, setNotify } = useSettings();
+  const laterLaunch = useLaterLaunch();
   const [ask, setAsk] = useState(false);
 
   useEffect(() => {
@@ -30,12 +38,22 @@ export function NotificationSync() {
     return () => void sub.then((h) => h.remove());
   }, []);
 
-  // Once, a moment after the overview first shows.
+  // Asked once, when it can't interrupt: after the first spend is logged (or on a later launch), and
+  // only once nothing else has been open for a couple of seconds.
+  const loggedSpend = !!data && data.transactions.length > 0;
+  const due = loaded && !notify.asked && !!data && (loggedSpend || laterLaunch);
   useEffect(() => {
-    if (!loaded || notify.asked || !data) return;
-    const t = setTimeout(() => setAsk(true), 1500);
-    return () => clearTimeout(t);
-  }, [loaded, notify.asked, data]);
+    if (!due) return;
+    let calm = 0;
+    const t = setInterval(() => {
+      calm = busyScreen() ? 0 : calm + 500;
+      if (calm >= 2000) {
+        clearInterval(t);
+        setAsk(true);
+      }
+    }, 500);
+    return () => clearInterval(t);
+  }, [due]);
 
   const answer = async (yes: boolean) => {
     setAsk(false);
@@ -56,7 +74,7 @@ export function NotificationSync() {
         </li>
         <li className="flex gap-3">
           <i className="ri-pie-chart-2-line mt-0.5 text-[18px] text-(--p-accent)" aria-hidden />
-          When you&apos;ve used 80% of your budget, and goal milestones
+          When you&apos;re close to your budget or over it, and goal milestones
         </li>
       </ul>
       <p className="mb-4 text-[13px] text-(--p-fg3)">Worked out on this phone. Change them any time in Settings.</p>

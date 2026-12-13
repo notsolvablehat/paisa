@@ -269,3 +269,35 @@ export const goalContribution = pgTable(
     check("goal_contribution_amount_pos", sql`${t.amount} > 0`),
   ],
 );
+
+/* ───────────────────────────── Contact ───────────────────────────── */
+
+/**
+ * Messages sent with the contact form (website /contact and the app's Settings › Contact). Anyone can
+ * write, signed in or not; a signed-in sender's account is linked, and its messages go if it's deleted.
+ */
+export const contactMessage = pgTable(
+  "contact_message",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id").references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    topic: text("topic").notNull(),
+    message: text("message").notNull(),
+    /** Where it was sent from: "website" or "app". */
+    source: text("source").notNull(),
+    /** Set when the owner has read it in /messages. */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("contact_message_created_idx").on(t.createdAt),
+    index("contact_message_email_created_idx").on(t.email, t.createdAt),
+    check("contact_message_name_len", sql`char_length(${t.name}) between 1 and 100`),
+    check("contact_message_email_len", sql`char_length(${t.email}) between 3 and 254`),
+    check("contact_message_topic", sql`${t.topic} in ('Help', 'Feedback', 'Bug', 'Privacy', 'Other')`),
+    check("contact_message_message_len", sql`char_length(${t.message}) between 5 and 4000`),
+    check("contact_message_source", sql`${t.source} in ('website', 'app')`),
+  ],
+);
