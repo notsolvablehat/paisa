@@ -29,7 +29,7 @@ function FormError({ message }: { message: string | null }) {
   );
 }
 
-function PasswordField(props: React.ComponentProps<typeof Input>) {
+export function PasswordField(props: React.ComponentProps<typeof Input>) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">

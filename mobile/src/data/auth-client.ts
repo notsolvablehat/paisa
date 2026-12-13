@@ -44,4 +44,23 @@ export async function signOut() {
   await appState().update({ token: null, user: null });
 }
 
+/**
+ * Deletes the paisa account and everything in it on the server, after checking the password.
+ * The phone forgets the login; data in phone mode is not touched. Returns an error message, or null.
+ */
+export async function deleteAccount(password: string): Promise<string | null> {
+  let res: Response;
+  try {
+    res = await api("/api/auth/delete-user", { method: "POST", body: JSON.stringify({ password }) });
+  } catch (err) {
+    return (err as Error)?.message || OFFLINE;
+  }
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
+    return json?.code === "INVALID_PASSWORD" ? "That password isn't right." : (json?.message ?? "Couldn't delete the account. Try again.");
+  }
+  await appState().update({ token: null, user: null });
+  return null;
+}
+
 export const authClient = { signIn, signUp, signOut };

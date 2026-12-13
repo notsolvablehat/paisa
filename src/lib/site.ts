@@ -17,3 +17,9 @@ export const APP_HOME = "/overview";
 
 /** Origin the Android app's WebView serves its bundled pages from (Capacitor's default). */
 export const APP_ORIGIN = "https://localhost";
+
+/** Where people write about their data. Set NEXT_PUBLIC_CONTACT_EMAIL; the privacy page needs it. */
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "";
+
+/** paisa on Google Play (the Android app's id, capacitor.config.ts). */
+export const PLAY_URL = "https://play.google.com/store/apps/details?id=in.mohammedyaseenagha.paisa";

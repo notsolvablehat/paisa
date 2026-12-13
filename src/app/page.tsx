@@ -461,6 +461,9 @@ export default function LandingPage() {
             <Link href="/sign-up" className="hover:text-(--p-ink)">
               Create account
             </Link>
+            <Link href="/privacy" className="hover:text-(--p-ink)">
+              Privacy
+            </Link>
           </nav>
         </div>
       </footer>

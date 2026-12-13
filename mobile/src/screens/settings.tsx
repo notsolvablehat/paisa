@@ -1,16 +1,85 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
+import { Button } from "@/components/arc/button/button";
+import { useResetSession } from "@/hooks/use-dashboard";
+import { deleteAccount } from "../data/auth-client";
 import { verify } from "../lock";
 import { askPermission, stopAll } from "../notifications/schedule";
 import { useSettings } from "../settings-store";
+import { SERVER_URL, useApp } from "../state";
+import { PasswordField } from "./auth";
 import { Note } from "./shell";
-import { NativeScreen, ScreenTitle, Section, SwitchRow } from "./ui";
+import { NativeScreen, ScreenTitle, Section, Sheet, SwitchRow } from "./ui";
 
-/** Settings: notifications, app lock, and a way to Storage & backup. Everything here stays on the phone. */
+/**
+ * Deleting the paisa account (Google Play requires it in the app). Only shown while signed in.
+ * In server mode the app then starts over at the intro; in phone mode the phone's data stays.
+ */
+function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
+  const navigate = useNavigate();
+  const resetSession = useResetSession();
+  const { mode, user, update } = useApp();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const close = () => {
+    setOpen(false);
+    setPassword("");
+    setError(null);
+  };
+  const onDelete = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const err = await deleteAccount(password);
+    setBusy(false);
+    if (err) return setError(err);
+    close();
+    if (mode === "remote") {
+      await update({ mode: null, pending: null });
+      resetSession();
+      void navigate("/welcome", { replace: true });
+    } else {
+      onDeleted();
+    }
+  };
+
+  if (!user) return null;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="flex w-full items-center gap-4 py-3.5 text-left">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium text-(--p-warn)">Delete account</span>
+          <span className="mt-0.5 block truncate text-[13px] text-(--p-fg3)">{user.email}</span>
+        </span>
+        <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
+      </button>
+      <Sheet open={open} onClose={close} title="Delete your account?">
+        <form onSubmit={onDelete} className="grid gap-4 pt-2 pb-6">
+          <p className="text-[15px] leading-relaxed text-(--p-fg2)">
+            This deletes {user.email} and everything in it from paisa&apos;s servers. It can&apos;t be undone.
+            {mode === "local" ? " The data on this phone stays." : " Export a backup first if you want a copy."}
+          </p>
+          <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {error && <Note tone="warn">{error}</Note>}
+          <Button type="submit" variant="danger" size="lg" loading={busy} disabled={!password} className="w-full">
+            Delete my account
+          </Button>
+        </form>
+      </Sheet>
+    </>
+  );
+}
+
+/** Settings: notifications, app lock, Storage & backup, and deleting the account. */
 export function SettingsScreen() {
   const navigate = useNavigate();
   const { notify, setNotify, lock, set } = useSettings();
-  const [message, setMessage] = useState<string | null>(null);
+  const token = useApp((s) => s.token);
+  const [message, setMessage] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
+  const warn = (text: string) => setMessage({ tone: "warn", text });
 
   const setOn = async (on: boolean) => {
     setMessage(null);
@@ -21,7 +90,7 @@ export function SettingsScreen() {
     }
     const granted = await askPermission();
     await setNotify({ on: granted, asked: true });
-    if (!granted) setMessage("Android blocked notifications for paisa. Allow them in Settings › Apps › paisa › Notifications.");
+    if (!granted) warn("Android blocked notifications for paisa. Allow them in Settings › Apps › paisa › Notifications.");
   };
 
   const setLock = async (on: boolean) => {
@@ -29,7 +98,7 @@ export function SettingsScreen() {
     // Turning the lock on (or off) needs a successful unlock, so nobody else can change it.
     const r = await verify(on ? "Confirm it's you to turn on the app lock." : "Confirm it's you to turn off the app lock.");
     if (r.ok) await set({ lock: on });
-    else setMessage(r.message);
+    else warn(r.message);
   };
 
   const time = (value: string, onChange: (v: string) => void, label: string) => (
@@ -47,7 +116,7 @@ export function SettingsScreen() {
       <ScreenTitle title="Settings" />
       {message && (
         <div className="mb-5">
-          <Note tone="warn">{message}</Note>
+          <Note tone={message.tone}>{message.text}</Note>
         </div>
       )}
 
@@ -113,6 +182,18 @@ export function SettingsScreen() {
           <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
         </button>
       </Section>
+
+      {token && (
+        <Section title="Account">
+          <DeleteAccount onDeleted={() => setMessage({ tone: "info", text: "Your paisa account is deleted. The data on this phone is still here." })} />
+        </Section>
+      )}
+
+      <p className="mt-8 text-center text-[13px] text-(--p-fg3)">
+        <a href={`${SERVER_URL}/privacy`} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+          Privacy policy
+        </a>
+      </p>
     </NativeScreen>
   );
 }

@@ -18,6 +18,8 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     disableSignUp: process.env.DISABLE_SIGNUP === "true",
   },
+  // Deleting an account needs its password; every row of the person's data cascades with it (db/schema.ts).
+  user: { deleteUser: { enabled: true } },
   session: {
     expiresIn: 60 * 60 * 24 * 14, // 14 days
     updateAge: 60 * 60 * 24, // refresh daily
