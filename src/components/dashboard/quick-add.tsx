@@ -87,10 +87,11 @@ export function QuickAdd({ data }: { data: DashboardData }) {
             : "Ctrl/⌘ K opens this from anywhere."
         }
         // Pinned near the top like a command palette, so switching tabs grows the dialog downwards
-        // instead of moving the tabs. Overflow stays visible on tall screens so dropdown lists aren't
-        // clipped, except while a long part (loan, new category) is open: then the dialog scrolls, or
-        // its buttons would fall off-screen.
-        className="mt-[max(16px,min(10dvh,96px))]! mb-auto! w-[min(calc(100vw-32px),560px)]! max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-max(16px,min(10dvh,96px))-16px)]! [@media(min-height:800px)]:not-has-[[data-tall]]:overflow-visible!"
+        // instead of moving the tabs. With a mouse on a tall screen, overflow stays visible so dropdown
+        // lists aren't clipped, except while a long part (loan, new category) is open. On touch screens
+        // it always scrolls (with the buttons pinned to its bottom): phones lose height to the status
+        // and gesture bars, and visible overflow there pushed the buttons out of the dialog.
+        className="mt-[max(16px,min(10dvh,96px))]! mb-auto! w-[min(calc(100vw-32px),560px)]! max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-max(16px,min(10dvh,96px))-16px)]! [@media(min-height:800px)_and_(pointer:fine)]:not-has-[[data-tall]]:overflow-visible!"
         // The form focuses the amount itself; skip Radix's "first focusable" default.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
@@ -634,7 +635,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
         )}
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-(--p-line) pt-4">
+      <div className="flex items-center justify-end gap-2 border-t border-(--p-line) pt-4 [@media(pointer:coarse)]:sticky [@media(pointer:coarse)]:bottom-0 [@media(pointer:coarse)]:z-10 [@media(pointer:coarse)]:-mb-6 [@media(pointer:coarse)]:bg-(--surface-raised) [@media(pointer:coarse)]:pb-6">
         {!noGoals && (
           <span className="mr-auto hidden text-xs text-(--p-fg3) [@media(hover:hover)_and_(pointer:fine)]:inline">
             Enter to save

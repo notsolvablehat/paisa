@@ -30,7 +30,7 @@ export function ReminderDialog({
       <DialogContent
         title="Edit reminder"
         description="Changes apply to this occurrence and the ones after it."
-        className="w-[min(calc(100vw-32px),520px)]! [@media(min-height:720px)]:overflow-visible!"
+        className="w-[min(calc(100vw-32px),520px)]! [@media(min-height:720px)_and_(pointer:fine)]:overflow-visible!"
       >
         {reminder && (
           <ReminderForm
