@@ -147,7 +147,7 @@ export function WelcomeModals() {
               }}
             >
               <motion.div
-                className="fixed inset-0 z-[51] m-auto h-fit max-h-[calc(100dvh-32px)] w-[min(calc(100vw-32px),448px)] overflow-auto rounded-[20px] border border-(--p-line) bg-(--p-surface) text-(--p-ink) shadow-(--p-shadow-floating) outline-none"
+                className="fixed inset-x-0 top-[env(safe-area-inset-top,0px)] bottom-[env(safe-area-inset-bottom,0px)] z-[51] m-auto h-fit max-h-[calc(100dvh-32px-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-[min(calc(100vw-32px),448px)] overflow-auto rounded-[20px] border border-(--p-line) bg-(--p-surface) text-(--p-ink) shadow-(--p-shadow-floating) outline-none"
                 initial={
                   reduced ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }
                 }

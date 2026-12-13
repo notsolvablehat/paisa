@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/dashboard/primitives";
 import { Copyright } from "@/components/brand/copyright";
 
@@ -30,7 +31,9 @@ export function AuthShell({
       </div>
 
       <header className="absolute top-0 left-0 p-7">
-        <Logo />
+        <Link href="/" aria-label="paisa home" className="inline-block rounded-md">
+          <Logo />
+        </Link>
       </header>
 
       <div

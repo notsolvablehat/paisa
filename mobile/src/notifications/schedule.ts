@@ -157,6 +157,8 @@ export function syncReminders(data: DashboardData, s: Summary): Promise<void> {
             id,
             title: x.title,
             body: x.body,
+            // Android shows one line until the notification is expanded; largeBody makes it expandable.
+            largeBody: x.body,
             schedule: { at: when, allowWhileIdle: true },
             isExactNotification: false,
             extra: { route: x.route },
@@ -187,7 +189,8 @@ export async function sendTestNotification(inSeconds = 5): Promise<"sent" | "blo
       {
         id: TEST_NOTIFICATION_ID,
         title: "This is how paisa reminds you",
-        body: "Bills due, a nudge to log spends, and budget and goal news look like this.",
+        body: "Bills, budget and goal alerts look like this.",
+        largeBody: "Bills due, a nudge to log spends, and budget and goal alerts look like this. Tap one to open the right screen.",
         schedule: { at: new Date(Date.now() + inSeconds * 1000), allowWhileIdle: true },
         isExactNotification: false,
         smallIcon: "ic_stat_paisa",

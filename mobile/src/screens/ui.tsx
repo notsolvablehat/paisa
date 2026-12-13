@@ -52,7 +52,12 @@ export function NativeScreen({
         )}
         {top}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6">{children}</div>
+      {/* Without a footer, the scrolling content itself keeps its end clear of Android's gesture bar. */}
+      <div
+        className={`flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-6 ${footer ? "" : "pb-[calc(env(safe-area-inset-bottom,0px)+16px)]"}`}
+      >
+        {children}
+      </div>
       {footer && <div className={`flex-none px-6 pt-3 ${SAFE_BOTTOM}`}>{footer}</div>}
     </div>
   );

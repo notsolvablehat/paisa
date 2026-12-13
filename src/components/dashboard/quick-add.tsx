@@ -90,7 +90,7 @@ export function QuickAdd({ data }: { data: DashboardData }) {
         // instead of moving the tabs. Overflow stays visible on tall screens so dropdown lists aren't
         // clipped, except while a long part (loan, new category) is open: then the dialog scrolls, or
         // its buttons would fall off-screen.
-        className="mt-[max(16px,min(10dvh,96px))]! mb-auto! w-[min(calc(100vw-32px),560px)]! max-h-[calc(100dvh-max(16px,min(10dvh,96px))-16px)]! [@media(min-height:800px)]:not-has-[[data-tall]]:overflow-visible!"
+        className="mt-[max(16px,min(10dvh,96px))]! mb-auto! w-[min(calc(100vw-32px),560px)]! max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-max(16px,min(10dvh,96px))-16px)]! [@media(min-height:800px)]:not-has-[[data-tall]]:overflow-visible!"
         // The form focuses the amount itself; skip Radix's "first focusable" default.
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
