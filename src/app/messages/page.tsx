@@ -37,7 +37,7 @@ async function Inbox() {
       <p>
         {rows.length} message{rows.length === 1 ? "" : "s"}, {unread} unread. Tap one to read it.
       </p>
-      <div className="mt-6 grid gap-2">
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-2">
         {rows.map((m) => (
           <MessageRow
             key={m.id}

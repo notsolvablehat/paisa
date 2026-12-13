@@ -21,7 +21,7 @@ export function MessageRow({ m }: { m: MessageRowData }) {
   const toggleRead = (read: boolean) => start(() => setMessageRead(m.id, read));
   return (
     <details
-      className="group rounded-[14px] border border-(--p-line) bg-(--p-surface) open:border-(--p-fg3)"
+      className="group min-w-0 rounded-[14px] border border-(--p-line) bg-(--p-surface) open:border-(--p-fg3)"
       onToggle={(e) => {
         if ((e.currentTarget as HTMLDetailsElement).open && m.unread) toggleRead(true);
       }}
