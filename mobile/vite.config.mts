@@ -1,9 +1,19 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
+/** The newest live-update bundle released on the website (public/app-updates/latest.json); 0 before the first. */
+function latestBundle(): number {
+  try {
+    return Number(JSON.parse(readFileSync(here("../public/app-updates/latest.json"), "utf8")).bundle) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 /**
  * Builds the Android app's web bundle from paisa's own components (code/src). A few modules are
@@ -30,6 +40,9 @@ export default defineConfig(({ mode }) => ({
     // Shared code reads a few env vars (site URL, NODE_ENV); none of them exist in the app.
     "process.env.NODE_ENV": JSON.stringify(mode === "production" ? "production" : "development"),
     "process.env": "{}",
+    // Which live-update bundle this build is (mobile/src/updates.tsx): the release script sets it, and an
+    // Android build takes the latest released one, so a fresh install doesn't download what it already has.
+    "import.meta.env.VITE_APP_BUNDLE": JSON.stringify(process.env.APP_BUNDLE ?? String(latestBundle())),
   },
   // PGlite ships its own WebAssembly and data files; Vite must not pre-bundle it.
   optimizeDeps: { exclude: ["@electric-sql/pglite"] },

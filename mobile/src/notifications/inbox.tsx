@@ -48,7 +48,7 @@ function KindIcon({ k, unread }: { k: Kind; unread?: boolean }) {
 
 /** What alerts would show, as examples, while notifications are off. */
 const EXAMPLES: { key: string; title: string; body: string }[] = [
-  { key: "daily:", title: "Spent anything today?", body: "A nudge in the evening, skipped once you've logged something." },
+  { key: "daily:", title: "Spent anything today?", body: "An evening check-in, so no spend slips past you." },
   { key: "bill:", title: "Rent is due tomorrow", body: "Bills the day before and on the day they're due." },
   { key: "budget80:", title: "You've used 85% of the budget", body: "When you're close to the month's budget, and if you go over." },
   { key: "goal:", title: "New bike is 50% funded", body: "Goal milestones at 25%, 50%, 75% and 100%." },

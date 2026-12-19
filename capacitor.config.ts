@@ -8,9 +8,12 @@ const config: CapacitorConfig = {
   webDir: "mobile/dist",
   android: { path: "mobile/android" },
   plugins: {
-    SplashScreen: { launchShowDuration: 600, backgroundColor: "#111210", showSpinner: false },
+    SplashScreen: { launchShowDuration: 600, showSpinner: false },
     LocalNotifications: { smallIcon: "ic_stat_paisa", iconColor: "#E8532F" },
     Keyboard: { resize: KeyboardResize.Native },
+    // Live updates of the app's screens, from paisa's own website (mobile/src/updates.tsx). Manual mode:
+    // the app checks once a day itself. Nothing is sent to Capgo: stats and channel calls are off.
+    CapacitorUpdater: { autoUpdate: false, statsUrl: "", channelUrl: "", resetWhenUpdate: true, autoDeletePrevious: true },
   },
 };
 

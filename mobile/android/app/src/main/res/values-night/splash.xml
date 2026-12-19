@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android's own launch screen: a plain background the app's launch animation starts on (dark). -->
+    <color name="splash_bg">#111113</color>
+</resources>

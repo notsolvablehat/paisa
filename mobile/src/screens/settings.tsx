@@ -156,7 +156,7 @@ export function SettingsScreen() {
         </div>
         <SwitchRow
           title="Daily reminder to log spends"
-          detail="Skipped on days you've already logged something."
+          detail="Every evening: a nudge if nothing is logged, a check for anything more if it is."
           checked={notify.daily}
           disabled={!notify.on}
           onChange={(v) => void setNotify({ daily: v })}

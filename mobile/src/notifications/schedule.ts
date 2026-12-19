@@ -9,7 +9,8 @@ import { useSettings, type InboxItem, type Scheduled } from "../settings-store";
 /**
  * Works out the reminders from the person's own data and hands them to Android, all on the phone:
  *
- * - a nudge to log spends at a set time each day (skipped today once something is logged),
+ * - a nudge to log spends at a set time each day: "spent anything?" when nothing is logged yet,
+ *   "anything more since?" once something is,
  * - bills, the day before and on the day they're due,
  * - when 80% of the month's budget is used, and again when it's all used (each once a month),
  * - when a goal reaches 25%, 50%, 75% and 100%.
@@ -23,6 +24,27 @@ const at = (dayISO: string, hhmm: string) => new Date(`${dayISO}T${hhmm}:00`);
 
 type Item = Omit<InboxItem, "read">;
 
+/** Picks one of a few wordings by date, so the nightly nudge doesn't read the same every evening. */
+const byDay = <T,>(day: string, options: readonly T[]) => options[parseISO(day).d % options.length];
+
+/** The evening nudge when nothing was logged today: a light check, not a telling-off. */
+export const dailyNothing = (day: string) =>
+  byDay(day, [
+    { title: "Spent anything today?", body: "Nothing logged yet. A quiet day, or did a spend sneak past you?" },
+    { title: "Quick check-in 👋", body: "Did today cost you anything? Log it before it slips your mind." },
+    { title: "Your wallet's been quiet today", body: "No spends logged. Really nothing, or did one get away?" },
+  ]);
+
+/** The evening nudge when something was logged today: anything more since? */
+export const dailyLogged = (day: string, total: number) => {
+  const amount = formatINR(total);
+  return byDay(day, [
+    { title: "Anything more since?", body: `You've logged ${amount} today. Spent anything after that?` },
+    { title: `Still ${amount} today?`, body: "If anything else went out since your last log, add it now." },
+    { title: "One last look at today", body: `${amount} logged so far. Missed a chai or an auto ride?` },
+  ]);
+};
+
 function plan(data: DashboardData, s: Summary, now: Date) {
   const { notify, marks } = useSettings.getState();
   const later: Item[] = [];
@@ -31,17 +53,16 @@ function plan(data: DashboardData, s: Summary, now: Date) {
   const today = data.today;
 
   if (notify.daily) {
+    // What the person logged today themselves (a ticked bill isn't a spend they logged).
+    const logged = data.transactions.filter((t) => t.date === today && !t.billId);
+    const loggedTotal = logged.reduce((a, t) => a + t.amount, 0);
     for (let d = 0; d < 7; d++) {
       const day = addDays(today, d);
       const when = at(day, notify.dailyAt);
-      if (when <= now || (d === 0 && s.todaySpent > 0)) continue;
-      later.push({
-        key: `daily:${day}`,
-        title: "Spent anything today?",
-        body: "Log it now so tomorrow's number stays right.",
-        at: when.toISOString(),
-        route: "add:spend",
-      });
+      if (when <= now) continue;
+      // Later days are planned as "nothing logged yet"; opening the app re-plans today from what's there.
+      const msg = d === 0 && logged.length > 0 ? dailyLogged(day, loggedTotal) : dailyNothing(day);
+      later.push({ key: `daily:${day}`, ...msg, at: when.toISOString(), route: "add:spend" });
     }
   }
 

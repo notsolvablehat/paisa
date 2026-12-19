@@ -122,3 +122,52 @@ body::before {
   background: var(--p-bg);
   z-index: 60;
 }
+
+/* ── Launch animation (splash.tsx) ── */
+.ls {
+  --ls-bg: #f6f6f5; --ls-warm: #fbe3da; --ls-cool: #ececf1; --ls-line: #e7e7e9; --ls-green: #1d8b52;
+  --ls-coral: #e8532f; --ls-ink: #18181b; --ls-tile: #f4f2ec; --ls-tile-edge: #d3d0c5; --ls-track: rgb(17 18 16 / 0.1);
+  --ls-arc: #111210; --ls-dot: #e8532f; --ls-shadow: 0 3px 8px rgb(0 0 0 / 0.06);
+  position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: var(--ls-bg);
+  transition: opacity 0.3s ease-out;
+}
+.ls[data-dark] {
+  --ls-bg: #111113; --ls-warm: #2e1c16; --ls-cool: #1d1d24; --ls-line: #2a2a2f; --ls-green: #7fd6a8;
+  --ls-coral: #ff8a70; --ls-ink: #f2f2f3; --ls-tile: #111210; --ls-tile-edge: #2a2a2f; --ls-track: rgb(244 242 236 / 0.14);
+  --ls-arc: #e8532f; --ls-dot: #f4f2ec; --ls-shadow: 0 3px 10px rgb(0 0 0 / 0.3);
+}
+.ls[data-out] { opacity: 0; pointer-events: none; }
+.ls-blob { position: absolute; border-radius: 50%; }
+.ls-warm { top: -130px; right: -150px; width: 320px; height: 320px; background: var(--ls-warm); animation: ls-tr 0.55s 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ls-cool { bottom: -110px; left: -120px; width: 270px; height: 270px; background: var(--ls-cool); animation: ls-bl 0.55s 1.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Everything else is placed around one centre point, a little above the middle of the screen. */
+.ls-c { position: absolute; top: 47%; left: 50%; width: 0; height: 0; }
+.ls-ring { position: absolute; box-sizing: border-box; border: 1px solid var(--ls-line); border-radius: 50%; animation: ls-ring cubic-bezier(0.15, 0.8, 0.25, 1) both; }
+.ls-r1 { --s0: 0.3; width: 320px; height: 320px; margin: -160px 0 0 -160px; animation-duration: 0.55s; animation-delay: 0.75s; }
+.ls-r2 { --s0: 0.2; width: 490px; height: 490px; margin: -245px 0 0 -245px; animation-duration: 0.6s; animation-delay: 0.85s; }
+.ls-r3 { --s0: 0.15; width: 660px; height: 660px; margin: -330px 0 0 -330px; animation-duration: 0.65s; animation-delay: 0.95s; }
+/* The two dots sit on the middle ring (radius 245). */
+.ls-pop { position: absolute; border-radius: 50%; animation: ls-pop 0.3s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+.ls-green { left: -160px; top: -221px; width: 40px; height: 40px; background: var(--ls-green); animation-delay: 1.45s; }
+.ls-coral { left: 131px; top: 192px; width: 18px; height: 18px; background: var(--ls-coral); animation-delay: 1.55s; }
+.ls-icon { position: absolute; left: -48px; top: -48px; display: block; filter: drop-shadow(var(--ls-shadow)); animation: ls-up 0.5s cubic-bezier(0.22, 1, 0.36, 1.12) both; }
+.ls-tile { fill: var(--ls-tile); stroke: var(--ls-tile-edge); }
+.ls-track { stroke: var(--ls-track); }
+.ls-arc { stroke: var(--ls-arc); animation: ls-fill 0.4s 0.4s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.ls-dot { fill: var(--ls-dot); transform-origin: 177.5px 78.5px; animation: ls-pop 0.2s 0.8s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+.ls-word {
+  position: absolute; top: 74px; left: -100px; width: 200px; display: flex; justify-content: center; align-items: baseline;
+  font-family: var(--font-body); font-weight: 700; font-size: 34px; line-height: 1; letter-spacing: -0.045em; color: var(--ls-ink);
+  animation: ls-word 0.4s 2.3s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.ls-word span { display: inline-block; width: 9px; height: 9px; margin-left: 3px; border-radius: 50%; background: var(--ls-coral); }
+@keyframes ls-up { from { translate: 0 60vh; scale: 0.6; opacity: 0; } }
+@keyframes ls-fill { from { stroke-dasharray: 0 440; } }
+@keyframes ls-pop { from { scale: 0; } }
+@keyframes ls-ring { from { scale: var(--s0); opacity: 0; } }
+@keyframes ls-tr { from { translate: 260px -260px; } }
+@keyframes ls-bl { from { translate: -260px 260px; } }
+@keyframes ls-word { from { scale: 0; translate: 0 12px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ls * { animation: none !important; }
+}

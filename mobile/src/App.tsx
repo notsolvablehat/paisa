@@ -17,6 +17,8 @@ import { StorageScreen } from "./screens/storage";
 import { UploadScreen } from "./screens/upload";
 import { WelcomeScreen } from "./screens/welcome";
 import { PullToRefresh } from "./pull-to-refresh";
+import { LaunchSplash } from "./splash";
+import { AppUpdates } from "./updates";
 import { TabBar } from "./tab-bar";
 import { WidgetSync } from "./widget";
 import { LockGate } from "./lock";
@@ -82,7 +84,18 @@ export function App() {
     // Native back button and app lifecycle; set up once the router exists.
     void import("./native").then((m) => m.setupNative(navigate));
   }, [navigate]);
-  if (!ready) return <Loading />;
+  return (
+    <>
+      {ready ? <Screens /> : <Loading />}
+      {/* Plays once over whatever is loading underneath, then fades out. */}
+      <LaunchSplash />
+      {/* Live updates and Play's update prompt, checked once a day. */}
+      <AppUpdates />
+    </>
+  );
+}
+
+function Screens() {
   return (
     <LockGate>
     <Routes>

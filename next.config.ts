@@ -40,6 +40,13 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       { source: "/api/:path*", headers: appCors },
+      // Live updates for the Android app (scripts/release-app-update.mjs). latest.json must never be cached
+      // stale; each bundle zip has its own name, so it can be.
+      {
+        source: "/app-updates/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "https://localhost" }, { key: "Vary", value: "Origin" }],
+      },
+      { source: "/app-updates/latest.json", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     ];
   },
 };
