@@ -11,6 +11,20 @@ import { stopAll } from "./notifications/schedule";
 /** Redraws the home-screen widget (android WidgetBridgePlugin.java). */
 export const WidgetBridge = registerPlugin<{ refresh: () => Promise<void> }>("WidgetBridge");
 
+/** The phone's password manager (android CredentialsPlugin.java). */
+const Credentials = registerPlugin<{
+  save: (o: { id: string; password: string }) => Promise<{ saved: boolean; reason?: string }>;
+}>("Credentials");
+
+/**
+ * After a successful sign-in or sign-up, offers to save the email and password in the phone's password
+ * manager ("Save password?"). Never blocks or fails the sign-in.
+ */
+export function offerToSavePassword(id: string, password: string) {
+  if (!Capacitor.isNativePlatform() || !id || !password) return;
+  void Credentials.save({ id, password }).catch(() => undefined);
+}
+
 /** Where the widget reads its number (SafeToSpendWidget.java). */
 export const WIDGET_KEY = "paisa.widget";
 

@@ -6,6 +6,7 @@ import { createPasswordRules, PasswordStrength } from "@/components/arc/password
 import { useResetSession } from "@/hooks/use-dashboard";
 import { APP_HOME } from "@/lib/site";
 import { signIn, signOut, signUp } from "../data/auth-client";
+import { offerToSavePassword } from "../phone-extras";
 import { SERVER_URL, useApp } from "../state";
 import { FooterLink, NativeScreen, OptionCard, ScreenTitle, Sheet } from "./ui";
 
@@ -77,12 +78,12 @@ export function SignInScreen() {
     setError(null);
     setBusy(true);
     const f = new FormData(e.currentTarget);
-    const res = await signIn.email({
-      email: String(f.get("email") ?? "").trim(),
-      password: String(f.get("password") ?? ""),
-    });
+    const email = String(f.get("email") ?? "").trim();
+    const password = String(f.get("password") ?? "");
+    const res = await signIn.email({ email, password });
     setBusy(false);
     if (res.error) return setError(res.error.message ?? "Could not sign you in");
+    offerToSavePassword(email, password);
     // Started from Storage & backup to upload this phone's data.
     if (pending === "upload") return void navigate("/upload", { replace: true });
     setSheet(true);
@@ -179,6 +180,7 @@ export function SignUpScreen() {
     const res = await signUp.email({ email, password, name });
     setBusy(false);
     if (res.error) return setError(res.error.message ?? "Could not create your account");
+    offerToSavePassword(email, password);
     if (pending === "upload") return void navigate("/upload", { replace: true });
     // A new account has nothing to copy: use it straight away, after asking for this month's budget.
     await update({ mode: "remote", pending: null });

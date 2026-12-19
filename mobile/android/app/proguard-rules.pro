@@ -19,3 +19,14 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# WorkManager (used by the live-update plugin for downloads) builds its Room database by reflection,
+# through the generated *_Impl class's no-argument constructor. Without this, R8 strips that
+# constructor and the app crashes on launch in androidx.startup.InitializationProvider.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.** { *; }
+-keep class * extends androidx.work.ListenableWorker { <init>(...); }
+
+# Credential Manager finds its Play services provider by reflection (CredentialsPlugin).
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }
