@@ -32,7 +32,7 @@ import {
   Spinner,
   Stat,
 } from "@/components/dashboard/primitives";
-import { useAction, useReminders } from "@/hooks/use-dashboard";
+import { remindersRange, useAction, useReminders } from "@/hooks/use-dashboard";
 import { RECURRENCES } from "@/lib/constants";
 import {
   addDays,
@@ -150,8 +150,8 @@ function RemindersView({
 
   const today = data?.today ?? todayISO();
   const categories = useMemo(() => data?.categories ?? [], [data]);
-  const from = validISO(params.get("from")) ?? addDays(today, -30);
-  const to = validISO(params.get("to")) ?? addDays(today, 90);
+  const from = validISO(params.get("from")) ?? remindersRange(today).from;
+  const to = validISO(params.get("to")) ?? remindersRange(today).to;
   const q = useReminders(from, to);
   // Rows need category names, so the table waits for both requests.
   const tableLoading = q.isPending || !data;

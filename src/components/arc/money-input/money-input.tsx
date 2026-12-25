@@ -5,6 +5,7 @@ import type { ClipboardEvent as ReactClipboardEvent, FocusEvent as ReactFocusEve
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import type { Transition, Variants } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
+import { evaluateSum, isOperatorChar, isSum, operatorGlyph, readDraft, sumTokens } from "@/lib/calc";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./money-input.module.css";
 
@@ -35,6 +36,8 @@ export interface MoneyInputProps {
   max?: number;
   /** Quick add chips in major units. Pass an empty array to hide them. */
   quickAdd?: number[];
+  /** paisa: lets people type a sum ("20+100+80") and shows + − × ÷ keys. The value is always the result; a negative one counts as empty. */
+  calculator?: boolean;
   /** Arrow keys move by this many minor units. Defaults to one major unit; Shift moves ten times as far. */
   step?: number;
   /** Formatting locale. Fixed by default so server and client render the same digits. */
@@ -49,6 +52,8 @@ export interface MoneyInputProps {
   className?: string;
   onBlur?: (event: ReactFocusEvent<HTMLInputElement>) => void;
 }
+
+const OPERATOR_KEYS = [{ operator: "+", name: "Plus" }, { operator: "−", name: "Minus" }, { operator: "×", name: "Times" }, { operator: "÷", name: "Divided by" }];
 
 type Source = "type" | "chip" | "key" | "external";
 type Part = { key: string; char: string; ghost: boolean };
@@ -65,7 +70,6 @@ const physical = (visualDuration: number, bounce: number): Transition => {
 const GLIDE = physical(.28, 0);
 /** A sideways kick when a limit refuses the change: the amount strains toward the press and springs home. */
 const KICK = physical(.42, 0);
-const MAX_INTEGER_DIGITS = 12;
 
 const subscribe = () => () => {};
 function useReducedFlag() {
@@ -104,10 +108,11 @@ function localeSymbols(locale: string): Symbols {
 /** True when a group separator follows the digit at `place` (counted from the ones column, 0-based). */
 const groupsAfter = (place: number, secondary: number) => place === 3 || (place > 3 && (place - 3) % secondary === 0);
 
-/* A draft is the amount as typed in a canonical form: digits with an optional ".", such as "1234.5". */
+/* A draft is the amount as typed in a canonical form: digits with an optional ".", such as "1234.5", or a sum of them ("20+100", see lib/calc). */
 const pow10 = (digits: number) => 10 ** digits;
 function toMinor(draft: string, digits: number): number | null {
   if (!draft) return null;
+  if (isSum(draft)) { const total = evaluateSum(draft, digits); return total !== null && total >= 0 ? total : null; }
   const [whole, fraction = ""] = draft.split(".");
   return Number(whole || "0") * pow10(digits) + Number(fraction.padEnd(digits, "0").slice(0, digits) || "0");
 }
@@ -129,14 +134,17 @@ function convertDraft(draft: string, digits: number) {
 function groupInteger(whole: string, symbols: Symbols) {
   return [...whole].map((char, index) => { const place = whole.length - 1 - index; return place > 0 && groupsAfter(place, symbols.secondary) ? char + symbols.group : char; }).join("");
 }
-function displayOf(draft: string, symbols: Symbols) {
+function displayOf(draft: string, symbols: Symbols): string {
   if (!draft) return "";
+  if (isSum(draft)) return sumTokens(draft).map(token => isSum(token) ? operatorGlyph(token) : displayOf(token, symbols)).join("");
   const [whole = "", fraction] = draft.split(".");
   return groupInteger(whole, symbols) + (fraction !== undefined ? symbols.decimal + fraction : "");
 }
 
 /** Columns keyed by place value, so 9 → 10 keeps the ones column the ones column. Missing fraction digits are ghosts that hold their width. */
 function partsOf(draft: string, digits: number, symbols: Symbols): Part[] {
+  // A sum is painted exactly as typed: no ghost cents, so the caret lines up.
+  if (isSum(draft)) return [...displayOf(draft, symbols)].map((char, index) => ({ key: `e${index}`, char, ghost: false }));
   const [whole = "", fraction] = draft ? draft.split(".") : [];
   const parts: Part[] = [];
   const intDigits = whole || "0";
@@ -206,7 +214,7 @@ function SymbolSlot({ symbol, reduced }: { symbol: string; reduced: boolean }) {
   </motion.span>;
 }
 
-const isSignificant = (char: string, decimal: string) => /\d/.test(char) || char === decimal;
+const isSignificant = (char: string, decimal: string) => /\d/.test(char) || char === decimal || isOperatorChar(char);
 function positionAfter(text: string, count: number, decimal: string) {
   if (count <= 0) return 0;
   let seen = 0;
@@ -221,7 +229,7 @@ function positionAfter(text: string, count: number, decimal: string) {
  */
 export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function MoneyInput({
   label, hideLabel = false, value, defaultValue = null, onValueChange, currency: currencyProp, defaultCurrency = "USD", onCurrencyChange,
-  currencies = ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "INR"], min, max, quickAdd = [10, 50, 100], step: stepProp, locale = "en-US",
+  currencies = ["USD", "EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "INR"], min, max, quickAdd = [10, 50, 100], calculator = false, step: stepProp, locale = "en-US",
   description, error, disabled = false, name, id, className, onBlur,
 }, forwardedRef) {
   const reduced = useReducedFlag();
@@ -237,6 +245,8 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
 
   const [draft, setDraft] = useState(() => fromMinor(value !== undefined ? value : defaultValue, info.digits));
   const minor = toMinor(draft, info.digits);
+  const summing = isSum(draft);
+  const sumTotal = summing ? evaluateSum(draft, info.digits) : null;
 
   const [seenValue, setSeenValue] = useState(value);
   const [source, setSource] = useState<Source>("external");
@@ -295,33 +305,27 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
 
   /* ---------------------------------------------- Typing ---------------------------------------------- */
 
-  /** Reads what the input holds into a draft and counts the digits and decimal before the caret, so the caret can return to the same spot. */
-  function sanitize(raw: string, caret: number) {
-    let out = "", before = 0, dot = false;
-    for (let index = 0; index < raw.length; index++) {
-      const char = raw[index]!;
-      let kept = "";
-      if (/\d/.test(char)) kept = char;
-      else if ((char === symbols.decimal || (char === "." && symbols.group !== ".")) && info.digits > 0 && !dot) { kept = "."; dot = true; }
-      if (!kept) continue;
-      out += kept;
-      if (index < caret) before++;
-    }
-    const pieces = out.split(".");
-    let whole = pieces[0]!;
-    const fraction = pieces[1];
-    const stripped = whole.length - (whole.replace(/^0+/, "").length);
-    whole = whole.replace(/^0+/, "");
-    let shift = -Math.min(stripped, before);
-    if (fraction !== undefined && !whole) { whole = "0"; shift += 1; }
-    if (fraction === undefined && !whole && stripped) { whole = "0"; shift += 1; }
-    if (fraction !== undefined && fraction.length > info.digits) return null;
-    if (whole.length > MAX_INTEGER_DIGITS) return null;
-    return { draft: fraction !== undefined ? `${whole}.${fraction}` : whole, before: Math.max(0, before + shift) };
+  /** Replaces a sum with its result, ready to keep adding to. A sum with no valid result stays as typed. */
+  function finishSum() {
+    pendingCaret.current = Number.MAX_SAFE_INTEGER;
+    if (summing && minor !== null) setAmount(fromMinor(minor, info.digits), "key");
+    else rerender();
+  }
+
+  /** The + − × ÷ keys: types the operator at the caret, or at the end when the field isn't focused. */
+  function typeOperator(operator: string) {
+    const input = inputRef.current;
+    if (!input || !draft) return;
+    const here = document.activeElement === input;
+    const start = here ? input.selectionStart ?? input.value.length : input.value.length;
+    const end = here ? input.selectionEnd ?? start : start;
+    if (!here) input.focus();
+    applyRaw(input.value.slice(0, start) + operator + input.value.slice(end), start + 1);
   }
 
   function applyRaw(raw: string, caret: number) {
-    const result = sanitize(raw, caret);
+    if (calculator && raw.includes("=")) { finishSum(); return; }
+    const result = readDraft(raw, caret, { digits: info.digits, decimal: symbols.decimal, group: symbols.group, sums: calculator });
     // A refused keystroke keeps the caret where it was: one significant character before where the browser left it.
     if (!result) { pendingCaret.current = Math.max(0, [...raw.slice(0, caret)].filter(char => isSignificant(char, symbols.decimal) || char === ".").length - 1); rerender(); return; }
     const nextMinor = toMinor(result.draft, info.digits);
@@ -352,6 +356,8 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
       nudge(amount, "key");
       return;
     }
+    // Enter works the sum out first; the next Enter submits the form.
+    if (summing && event.key === "Enter") { event.preventDefault(); finishSum(); return; }
     if (event.key === "Enter") { setDraft(settle(draft, info.digits)); pendingCaret.current = Number.MAX_SAFE_INTEGER; return; }
     const start = input.selectionStart ?? 0, end = input.selectionEnd ?? 0;
     if (start !== end || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -364,6 +370,11 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
     const text = event.clipboardData.getData("text").trim();
     if (!text) return;
     event.preventDefault();
+    if (calculator && /^[\d.,\s+\-−–*×x÷/]+$/i.test(text) && /\d\s*[+\-−–*×x÷/]\s*\d/i.test(text)) {
+      const field = event.currentTarget, from = field.selectionStart ?? 0;
+      applyRaw(field.value.slice(0, from) + text + field.value.slice(field.selectionEnd ?? from), from + text.length);
+      return;
+    }
     // "$1,234.56", "1.234,56 €", "1234.5": a final separator followed by one or two digits is the decimal; the rest are groups.
     const match = /[.,](\d{1,2})\s*\D*$/.exec(text);
     const whole = (match ? text.slice(0, match.index) : text).replace(/\D/g, "");
@@ -467,7 +478,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
       case "Tab": closeMenu(false); return;
     }
     if (event.key.length === 1 && /\w/.test(event.key)) {
-      const now = performance.now(), state = typeahead.current;
+      const now = event.timeStamp, state = typeahead.current;
       state.buffer = now - state.at > 600 ? event.key.toLowerCase() : state.buffer + event.key.toLowerCase();
       state.at = now;
       const hit = options.find(option => option.code.toLowerCase().startsWith(state.buffer) || option.name.toLowerCase().startsWith(state.buffer));
@@ -503,7 +514,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
               aria-valuemin={min === undefined ? undefined : min / pow10(info.digits)} aria-valuemax={max === undefined ? undefined : max / pow10(info.digits)}
               onChange={event => applyRaw(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length)}
               onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => setFocused(true)}
-              onBlur={event => { setFocused(false); setTouched(true); if (draft) setDraft(settle(draft, info.digits)); onBlur?.(event); }} />
+              onBlur={event => { setFocused(false); setTouched(true); if (draft && !summing) setDraft(settle(draft, info.digits)); onBlur?.(event); }} />
           </span>
           {info.position === "suffix" && <SymbolSlot symbol={info.symbol} reduced={reduced} />}
         </motion.div>
@@ -535,8 +546,16 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
             </div>
           </motion.div>}
         </AnimatePresence>
-      </div> : <span className={styles.codeStatic}>{code}</span>}
+      </div> : !summing && <span className={styles.codeStatic}>{code}</span>}
     </div>
+
+    {calculator && <div className={styles.sums} role="group" aria-label="Calculate">
+      {OPERATOR_KEYS.map(({ operator, name: operatorName }) => <button key={operator} type="button" className={styles.operator} disabled={disabled} aria-disabled={!draft || undefined}
+        aria-controls={inputId} aria-label={operatorName} onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={() => typeOperator(operator)}>{operator}</button>)}
+      {summing && <button type="button" className={styles.total} data-invalid={minor === null || undefined} disabled={disabled} aria-controls={inputId}
+        aria-label={sumTotal === null ? "No total" : `Use the total, ${money(sumTotal)}`} onPointerDown={event => event.preventDefault()} onMouseDown={event => event.preventDefault()} onClick={finishSum}>
+        = {sumTotal === null ? "—" : money(sumTotal)}</button>}
+    </div>}
 
     {(chips.length > 0 || range) && <div className={styles.toolbar}>
       {chips.length > 0 && <div className={styles.chips} role="group" aria-label="Quick add">

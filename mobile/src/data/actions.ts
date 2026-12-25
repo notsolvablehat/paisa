@@ -72,6 +72,7 @@ function call<N extends MutationName>(name: N) {
 }
 
 export const addSpend = call("addSpend");
+export const addSplitSpend = call("addSplitSpend");
 export const updateSpend = call("updateSpend");
 export const deleteSpend = call("deleteSpend");
 export const addIncome = call("addIncome");

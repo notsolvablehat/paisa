@@ -11,13 +11,15 @@ import { useEffect, useState } from "react";
  *   → three rings grow out of it (.75–1.6s) → green and coral dots pop off the middle ring (~1.5s)
  *   → the corner blobs slide in (1.8–2.45s) → "paisa" pops in under the icon (2.3–2.7s) → fades.
  *
- * It sits over the app while it loads, so nothing waits on it. Reduce motion shows the finished
+ * It sits over the app while the data loads (preload.ts). If that takes longer than the animation, the
+ * finished frame stays up to MAX_WAIT_MS more, then the app shows with its own spinners. Reduce motion shows the finished
  * frame briefly instead. Keyframes and colours are in styles.css (`.ls-*`).
  */
 
 const PLAY_MS = 2950;
 const STILL_MS = 700;
 const FADE_MS = 300;
+const MAX_WAIT_MS = 2500;
 
 /** Light or dark, as next-themes will pick it (its saved choice, else the phone's setting). */
 function isDark(): boolean {
@@ -32,26 +34,35 @@ function isDark(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
-export function LaunchSplash() {
+export function LaunchSplash({ ready }: { ready: boolean }) {
   const [dark] = useState(isDark);
-  const [phase, setPhase] = useState<"play" | "out" | "gone">("play");
+  const [played, setPlayed] = useState(false);
+  const [waited, setWaited] = useState(false);
+  const [gone, setGone] = useState(false);
+  const out = played && (ready || waited);
 
   useEffect(() => {
     // Android's own launch screen is the same plain colour: drop it now, so the animation shows from its start.
     if (Capacitor.isNativePlatform()) void SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => undefined);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hold = still ? STILL_MS : PLAY_MS;
-    const out = setTimeout(() => setPhase("out"), hold);
-    const gone = setTimeout(() => setPhase("gone"), hold + FADE_MS);
+    const end = setTimeout(() => setPlayed(true), hold);
+    const limit = setTimeout(() => setWaited(true), hold + MAX_WAIT_MS);
     return () => {
-      clearTimeout(out);
-      clearTimeout(gone);
+      clearTimeout(end);
+      clearTimeout(limit);
     };
   }, []);
 
-  if (phase === "gone") return null;
+  useEffect(() => {
+    if (!out) return;
+    const t = setTimeout(() => setGone(true), FADE_MS);
+    return () => clearTimeout(t);
+  }, [out]);
+
+  if (gone) return null;
   return (
-    <div className="ls" data-dark={dark || undefined} data-out={phase === "out" || undefined} aria-hidden>
+    <div className="ls" data-dark={dark || undefined} data-out={out || undefined} aria-hidden>
       <div className="ls-blob ls-warm" />
       <div className="ls-blob ls-cool" />
       <div className="ls-c">

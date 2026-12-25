@@ -56,6 +56,20 @@ describe("core on PGlite", () => {
     expect(ledger.rows).toHaveLength(1);
   });
 
+  it("splits a spend equally between categories, and undo removes every part", async () => {
+    const [c1, c2, c3] = (await getDashboard(db, "a", month, today)).categories;
+    const split = await ok(
+      runMutation(db, "a", "addSplitSpend", { amount: 20_000, categoryIds: [c1.id, c2.id, c3.id], note: "mall", date: today }),
+    );
+    const { transactions } = await getDashboard(db, "a", month, today);
+    const by = new Map(transactions.map((t) => [t.categoryId, t.amount]));
+    expect([by.get(c1.id), by.get(c2.id), by.get(c3.id)]).toEqual([6_667, 6_667, 6_666]);
+    expect(transactions.every((t) => t.note === "mall")).toBe(true);
+    await applyUndo(db, "a", split.steps as never);
+    expect((await getDashboard(db, "a", month, today)).transactions).toHaveLength(0);
+    expect((await runMutation(db, "a", "addSplitSpend", { amount: 100, categoryIds: [c1.id, c1.id], date: today })).ok).toBe(false);
+  });
+
   it("rejects bad input with a readable message", async () => {
     const r = await runMutation(db, "a", "addSpend", { amount: 0, categoryId: "x", date: today });
     expect(r).toEqual({ ok: false, error: "Enter an amount" });

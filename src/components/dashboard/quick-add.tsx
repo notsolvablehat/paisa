@@ -12,6 +12,7 @@ import {
   addBill,
   addIncome,
   addSpend,
+  addSplitSpend,
   contributeToGoal,
   createCategory,
   updateIncome,
@@ -35,7 +36,7 @@ import {
   parseISO,
   toISO,
 } from "@/lib/dates";
-import { formatINR, MAX_PAISE } from "@/lib/money";
+import { formatINR, MAX_PAISE, splitEvenly } from "@/lib/money";
 import { categoryForName } from "@/lib/finance";
 import type { DashboardData } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -121,7 +122,9 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const [mode, setMode] = useState<Mode>(initialMode);
   const [amount, setAmount] = useState<number | null>(prefill.amount ?? null);
   const [note, setNote] = useState(prefill.note ?? "");
-  const [cat, setCat] = useState(defaultCat);
+  // The first is the category; more than one (only while splitting) shares the amount equally.
+  const [cats, setCats] = useState(defaultCat ? [defaultCat] : []);
+  const [splitting, setSplitting] = useState(false);
   const [source, setSource] = useState<IncomeSource>(
     prefill.source ?? "Salary",
   );
@@ -176,6 +179,12 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const loanFirstDue = firstDue ?? addMonthsToDate(effectiveDate, 1);
 
   const spend = useAction(addSpend, { success: "Spend added" });
+  const splitSpend = useAction(addSplitSpend, {
+    success: (_, i) => ({
+      title: "Spend added",
+      description: `${formatINR(i.amount)} split between ${i.categoryIds.length} categories`,
+    }),
+  });
   const edit = useAction(updateSpend, { success: "Changes saved" });
   const editInc = useAction(updateIncome, { success: "Changes saved" });
   const inc = useAction(addIncome, {
@@ -196,6 +205,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
   const newCat = useAction(createCategory, { success: "Category created" });
   const pending =
     spend.isPending ||
+    splitSpend.isPending ||
     edit.isPending ||
     editInc.isPending ||
     inc.isPending ||
@@ -212,15 +222,40 @@ function QuickAddForm({ data }: { data: DashboardData }) {
     [data.categories],
   );
 
+  const shares =
+    amount && amount >= cats.length && cats.length > 1
+      ? splitEvenly(amount, cats.length)
+      : null;
+  const toggleCat = (id: string) => {
+    setCats((now) =>
+      now.includes(id) ? now.filter((c) => c !== id) : [...now, id],
+    );
+    setError(undefined);
+  };
+
   async function save() {
     if (pending) return;
     setError(undefined);
     if (!amount || amount <= 0) return setError("Enter an amount");
     const n = note.trim();
     if (mode === "Spend") {
-      if (!cat) return setError("Pick a category");
-      const input = { amount, categoryId: cat, note: n, date: effectiveDate };
-      if (editing) await edit.mutateAsync({ ...input, id: prefill.editTxId! });
+      if (!cats.length) return setError("Pick a category");
+      if (amount < cats.length)
+        return setError("That amount is too small to split");
+      const input = {
+        amount,
+        categoryId: cats[0],
+        note: n,
+        date: effectiveDate,
+      };
+      if (cats.length > 1)
+        await splitSpend.mutateAsync({
+          amount,
+          categoryIds: cats,
+          note: n,
+          date: effectiveDate,
+        });
+      else if (editing) await edit.mutateAsync({ ...input, id: prefill.editTxId! });
       else await spend.mutateAsync(input);
     } else if (mode === "Income" && editingIncome) {
       await editInc.mutateAsync({
@@ -318,7 +353,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
       <div
         className={cn(
           "flex flex-col",
-          !editing && "min-h-[548px] sm:min-h-[465px]",
+          !editing && "min-h-[596px] sm:min-h-[513px]",
         )}
       >
         {noGoals ? (
@@ -356,6 +391,7 @@ function QuickAddForm({ data }: { data: DashboardData }) {
 
             <MoneyInput
               ref={amountRef}
+              calculator
               label="Amount"
               currency="INR"
               currencies={["INR"]}
@@ -372,24 +408,95 @@ function QuickAddForm({ data }: { data: DashboardData }) {
 
             {mode === "Spend" && (
               <div className="flex flex-col gap-2">
-                <MorphSelect
-                  label="Category"
-                  items={categoryItems}
-                  value={cat}
-                  onValueChange={(v) => setCat(v)}
-                  searchable
-                  searchPlaceholder="Search categories"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCustom(!custom)}
-                  aria-expanded={custom}
-                  className="-my-2 self-start py-2 text-[13px] font-medium text-(--p-accent) hover:underline"
-                >
-                  {custom
-                    ? "Cancel new category"
-                    : "+ Create a custom category"}
-                </button>
+                {splitting ? (
+                  <div data-tall className="flex flex-col gap-2">
+                    <span id="split-label" className="text-sm font-medium">
+                      Categories
+                    </span>
+                    <div
+                      role="group"
+                      aria-labelledby="split-label"
+                      className="flex flex-wrap gap-1.5"
+                    >
+                      {data.categories.map((c) => {
+                        const at = cats.indexOf(c.id);
+                        const on = at >= 0;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggleCat(c.id)}
+                            className={cn(
+                              "flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium",
+                              on
+                                ? "border-(--p-ink) bg-(--p-surface2) text-(--p-ink)"
+                                : "border-(--p-line) bg-(--p-surface) text-(--p-fg2)",
+                            )}
+                          >
+                            <i
+                              className={cn(c.icon, "text-[16px]")}
+                              style={{ color: c.color }}
+                              aria-hidden
+                            />
+                            {c.name}
+                            {on && shares && (
+                              <span className="text-(--p-fg2) tabular-nums">
+                                {formatINR(shares[at])}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-xs text-(--p-fg3)">
+                      {cats.length > 1
+                        ? "Split equally. Each category gets its own spend."
+                        : "Pick two or more to split the amount equally."}
+                    </p>
+                  </div>
+                ) : (
+                  <MorphSelect
+                    label="Category"
+                    items={categoryItems}
+                    value={cats[0] ?? null}
+                    onValueChange={(v) => setCats([v])}
+                    searchable
+                    searchPlaceholder="Search categories"
+                  />
+                )}
+                <div className="-my-2 flex flex-wrap gap-x-5">
+                  {!editing && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Back to one category: keep the first picked.
+                        if (splitting)
+                          setCats((now) =>
+                            now.length
+                              ? now.slice(0, 1)
+                              : defaultCat
+                                ? [defaultCat]
+                                : [],
+                          );
+                        setSplitting(!splitting);
+                      }}
+                      className="py-2 text-[13px] font-medium text-(--p-accent) hover:underline"
+                    >
+                      {splitting
+                        ? "Use one category"
+                        : "Split between categories"}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCustom(!custom)}
+                    aria-expanded={custom}
+                    className="py-2 text-[13px] font-medium text-(--p-accent) hover:underline"
+                  >
+                    {custom ? "Cancel new category" : "+ New category"}
+                  </button>
+                </div>
                 {custom && (
                   <div
                     data-tall
@@ -465,7 +572,9 @@ function QuickAddForm({ data }: { data: DashboardData }) {
                               icon: cIcon,
                               color: cColor,
                             });
-                            setCat(id);
+                            setCats((now) =>
+                              splitting ? [...now, id] : [id],
+                            );
                             setCName("");
                             setTimeout(() => setCustom(false), 900);
                           }}

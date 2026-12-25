@@ -35,6 +35,16 @@ export function formatINR(paise: number): string {
   return (paise < 0 ? "−₹" : "₹") + body;
 }
 
+/**
+ * Divides an amount into `n` equal parts that add back up to it exactly: paise that don't divide go
+ * one each to the first parts (₹200 in 3 → ₹66.67, ₹66.67, ₹66.66).
+ */
+export function splitEvenly(paise: number, n: number): number[] {
+  const base = Math.floor(paise / n);
+  const extra = paise - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
 /** 2_430_000 paise → "₹24.3k" */
 export function formatK(paise: number): string {
   return "₹" + (paiseToRupees(paise) / 1000).toFixed(1) + "k";

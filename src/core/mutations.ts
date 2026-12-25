@@ -3,7 +3,7 @@ import { z } from "zod";
 import * as schema from "@/db/schema";
 import { CUSTOM_COLORS, CUSTOM_ICONS, INCOME_SOURCES, RECURRENCES } from "@/lib/constants";
 import { addMonthsToDate, diffDays, ISO_DATE, parseISO, daysInMonth, todayISO } from "@/lib/dates";
-import { MAX_PAISE } from "@/lib/money";
+import { MAX_PAISE, splitEvenly } from "@/lib/money";
 import type { Db, Q } from "./db";
 import { runUndo, type UndoStep } from "./undo";
 
@@ -63,6 +63,20 @@ const addSpend = mutation(spendInput, async (ctx, d) => {
     .returning({ id: txn.id });
   ctx.undo({ op: "del", table: "txn", ids: [row.id] });
   return row.id;
+});
+/** One amount shared equally between categories: a spend in each, saved (and undone) together. */
+const splitSpendInput = z
+  .object({ amount: paise, categoryIds: z.array(id).min(2, "Pick at least two categories").max(50), note, date: isoDate })
+  .refine((d) => new Set(d.categoryIds).size === d.categoryIds.length, { message: "Pick each category once" })
+  .refine((d) => d.amount >= d.categoryIds.length, { message: "That amount is too small to split" });
+const addSplitSpend = mutation(splitSpendInput, async (ctx, d) => {
+  const { db, userId } = ctx;
+  const shares = splitEvenly(d.amount, d.categoryIds.length);
+  const rows = await db
+    .insert(txn)
+    .values(d.categoryIds.map((categoryId, i) => ({ userId, categoryId, amount: shares[i], note: d.note, occurredOn: d.date })))
+    .returning({ id: txn.id });
+  ctx.undo({ op: "del", table: "txn", ids: rows.map((r) => r.id) });
 });
 const updateSpendInput = spendInput.extend({ id });
 const updateSpend = mutation(updateSpendInput, async (ctx, d) => {
@@ -514,6 +528,7 @@ const setBalance = mutation(balanceInput, async (ctx, d) => {
 
 export const mutations = {
   addSpend,
+  addSplitSpend,
   updateSpend,
   deleteSpend,
   addIncome,

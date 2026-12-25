@@ -54,6 +54,15 @@
 .check { display: grid; width: 16px; height: 16px; flex: none; place-items: center; color: var(--foreground); opacity: 0; transform: scale(.6); transition: opacity var(--duration-fast) var(--ease-standard), transform var(--duration-spring) var(--ease-spring); }
 .check[data-on] { opacity: 1; transform: none; }
 
+/* paisa: keys for typing a sum, with its running total at the end of the row. */
+.sums { display: flex; align-items: center; gap: 6px; padding-top: var(--space-3); }
+.operator, .total { height: 36px; border: 1px solid var(--border); border-radius: var(--radius-pill); background: var(--surface); color: var(--foreground); cursor: pointer; font: inherit; font-weight: 500; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.operator { width: 44px; flex: none; padding: 0; font-size: var(--text-base, 16px); line-height: 1; }
+.operator:active:not(:disabled), .total:active:not(:disabled) { background: var(--surface-muted); }
+.operator[aria-disabled="true"], .operator:disabled { opacity: .45; }
+.total { min-width: 0; margin-left: auto; padding: 0 12px; overflow: hidden; font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.total[data-invalid] { color: var(--danger); }
+
 /* Quick add chips and the allowed range share one row under the shell. */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-top: var(--space-3); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }

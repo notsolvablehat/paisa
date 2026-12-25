@@ -1,4 +1,5 @@
-import { Suspense, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Suspense, useEffect, useState } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { AppFrame } from "@/components/dashboard/app-shell";
 import { Dashboard } from "@/components/dashboard/dashboard";
@@ -17,6 +18,7 @@ import { StorageScreen } from "./screens/storage";
 import { UploadScreen } from "./screens/upload";
 import { WelcomeScreen } from "./screens/welcome";
 import { PullToRefresh } from "./pull-to-refresh";
+import { preloadApp } from "./preload";
 import { LaunchSplash } from "./splash";
 import { AppUpdates } from "./updates";
 import { TabBar } from "./tab-bar";
@@ -77,9 +79,14 @@ const Page = ({ children }: { children: React.ReactNode }) => (
 export function App() {
   const { ready, hydrate } = useApp();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [preloaded, setPreloaded] = useState(false);
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    // Behind the launch animation: find out where the data lives, then load it.
+    void hydrate()
+      .then(() => preloadApp(queryClient))
+      .finally(() => setPreloaded(true));
+  }, [hydrate, queryClient]);
   useEffect(() => {
     // Native back button and app lifecycle; set up once the router exists.
     void import("./native").then((m) => m.setupNative(navigate));
@@ -87,8 +94,8 @@ export function App() {
   return (
     <>
       {ready ? <Screens /> : <Loading />}
-      {/* Plays once over whatever is loading underneath, then fades out. */}
-      <LaunchSplash />
+      {/* Plays once over whatever is loading underneath, then fades out onto the loaded page. */}
+      <LaunchSplash ready={preloaded} />
       {/* Live updates and Play's update prompt, checked once a day. */}
       <AppUpdates />
     </>

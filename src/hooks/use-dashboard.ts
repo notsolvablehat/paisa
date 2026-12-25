@@ -3,6 +3,7 @@
 import { useUI } from "@/stores/ui";
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -10,19 +11,52 @@ import {
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import { undo, type ActionResult } from "@/server/actions";
 import { dataClient, HttpError } from "@/data/client";
+import { addDays } from "@/lib/dates";
 
 export { HttpError };
 
 export const dashboardKey = (month: string | null) =>
   ["dashboard", month ?? "current"] as const;
 
-export function useDashboard(month: string | null) {
-  return useQuery({
+/** A 401 means signed out: asking again won't help. Anything else gets one more try. */
+const retry = (count: number, err: Error) =>
+  !(err instanceof HttpError && err.status === 401) && count < 1;
+
+/*
+ * The reads themselves, apart from the hooks: the Android app also runs them during its launch
+ * animation (mobile/src/preload.ts), and they only help if the keys and date ranges match exactly.
+ */
+export const dashboardQuery = (month: string | null) =>
+  queryOptions({
     queryKey: dashboardKey(month),
     queryFn: ({ signal }) => dataClient.getDashboard(month, signal),
+    retry,
+  });
+export const ledgerQuery = (from: string, to: string) =>
+  queryOptions({
+    queryKey: ["dashboard", "ledger", from, to] as const,
+    queryFn: ({ signal }) => dataClient.getLedger(from, to, signal),
+    retry,
+  });
+export const remindersQuery = (from: string, to: string) =>
+  queryOptions({
+    queryKey: ["dashboard", "reminders", from, to] as const,
+    queryFn: ({ signal }) => dataClient.getReminders(from, to, signal),
+    retry,
+  });
+
+/** What Transactions shows until a range is picked: the 90 days ending on `to`. */
+export const ledgerStart = (to: string) => addDays(to, -89);
+/** What Reminders shows until a range is picked. */
+export const remindersRange = (today: string) => ({
+  from: addDays(today, -30),
+  to: addDays(today, 90),
+});
+
+export function useDashboard(month: string | null) {
+  return useQuery({
+    ...dashboardQuery(month),
     placeholderData: keepPreviousData,
-    retry: (count, err) =>
-      !(err instanceof HttpError && err.status === 401) && count < 1,
   });
 }
 
@@ -114,21 +148,15 @@ export function useAction<I, O>(
 /** Spends + income in a date range. Keyed under "dashboard" so every mutation refreshes it too. */
 export function useLedger(from: string, to: string) {
   return useQuery({
-    queryKey: ["dashboard", "ledger", from, to] as const,
-    queryFn: ({ signal }) => dataClient.getLedger(from, to, signal),
+    ...ledgerQuery(from, to),
     placeholderData: keepPreviousData,
-    retry: (count, err) =>
-      !(err instanceof HttpError && err.status === 401) && count < 1,
   });
 }
 
 export function useReminders(from: string, to: string) {
   return useQuery({
-    queryKey: ["dashboard", "reminders", from, to] as const,
-    queryFn: ({ signal }) => dataClient.getReminders(from, to, signal),
+    ...remindersQuery(from, to),
     placeholderData: keepPreviousData,
-    retry: (count, err) =>
-      !(err instanceof HttpError && err.status === 401) && count < 1,
   });
 }
 

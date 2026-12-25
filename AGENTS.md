@@ -118,7 +118,7 @@ scripts/seed-demo.ts, seed-history.ts
 - Local fixes to re-apply if a component is re-installed:
   - `calendar` and `date-range-picker`: weeks start on Monday by default (`weekStartsOn`); the range picker's presets wrap on phones instead of clipping.
   - `dialog.module.css` `.content`: inset and max-height leave out `env(safe-area-inset-*)`, so dialogs stay clear of Android's status and gesture bars in the app (it's 0 on the website). Any new full-height overlay needs the same.
-  - `inline-edit`: `inputMode="decimal"` for amounts. `money-input`: lakh-style grouping (9,99,99,999). `bar-chart`: the Avg label always shows the real average.
+  - `inline-edit`: `inputMode="decimal"` for amounts. `money-input`: lakh-style grouping (9,99,99,999), and the `calculator` prop (sums typed in the field, `src/lib/calc.ts`). `bar-chart`: the Avg label always shows the real average.
   - `dialog`, `tabs`: `render={<motion.div/>}` → `asChild` + `<motion.div>` child (Radix 1.3 has no `render`). `tooltip`: Trigger needs `asChild`.
   - `date-range-picker`: a document-level Escape listener while open (opening leaves focus on `<body>`, so the root's onKeyDown missed it).
   - `morph-select.tsx`: opening a searchable list doesn't focus the search field on touch screens (`pointer: coarse`), so the keyboard doesn't cover the list.

@@ -30,7 +30,7 @@ import {
   Spinner,
   Stat,
 } from "@/components/dashboard/primitives";
-import { useLedger } from "@/hooks/use-dashboard";
+import { ledgerStart, useLedger } from "@/hooks/use-dashboard";
 import { useDeleteIncome } from "@/hooks/use-delete-income";
 import { useDeleteSpend } from "@/hooks/use-delete-spend";
 import { editIncomePrefill } from "@/components/dashboard/income";
@@ -165,7 +165,7 @@ function TransactionsView({
   const today = data?.today ?? todayISO();
   const categories = useMemo(() => data?.categories ?? [], [data]);
   const to = validISO(params.get("to")) ?? today;
-  const from = validISO(params.get("from")) ?? addDays(to, -89);
+  const from = validISO(params.get("from")) ?? ledgerStart(to);
   const ledger = useLedger(from, to);
 
   const [query, setQuery] = useState("");

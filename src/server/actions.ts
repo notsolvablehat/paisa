@@ -13,6 +13,9 @@ export type { ActionResult } from "@/core/mutations";
 export async function addSpend(input: MutationInput<"addSpend">) {
   return serveMutation("addSpend", input);
 }
+export async function addSplitSpend(input: MutationInput<"addSplitSpend">) {
+  return serveMutation("addSplitSpend", input);
+}
 export async function updateSpend(input: MutationInput<"updateSpend">) {
   return serveMutation("updateSpend", input);
 }
