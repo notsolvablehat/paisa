@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/arc/button/button";
 import { useResetSession } from "@/hooks/use-dashboard";
@@ -7,6 +8,7 @@ import { verify } from "../lock";
 import { askPermission, sendTestNotification, stopAll } from "../notifications/schedule";
 import { useSettings } from "../settings-store";
 import { SERVER_URL, useApp } from "../state";
+import { checkLiveUpdate, startLiveUpdate, versionLabel } from "../updates";
 import { PasswordField } from "./auth";
 import { Note } from "./shell";
 import { NativeScreen, ScreenTitle, Section, Sheet, SwitchRow } from "./ui";
@@ -73,7 +75,52 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   );
 }
 
-/** Settings: notifications, app lock, Storage & backup, and deleting the account. */
+/** The version, and a check for a live update without waiting for the daily one. */
+function Updates() {
+  const [version, setVersion] = useState("");
+  const [state, setState] = useState<"idle" | "checking" | "latest" | "ready" | "store" | "failed">("idle");
+  useEffect(() => {
+    void versionLabel().then(setVersion, () => undefined);
+  }, []);
+  const check = async () => {
+    setState("checking");
+    setState(await checkLiveUpdate().catch(() => "failed" as const));
+  };
+  const note = {
+    idle: null,
+    checking: null,
+    latest: "You have the latest version.",
+    ready: "The update is ready. Restart to use it, or it starts by itself the next time you leave paisa.",
+    store: "The new version is on Google Play. Update paisa there first.",
+    failed: "Couldn't get the update. Check your internet connection and try again.",
+  }[state];
+  return (
+    <div className="grid gap-2.5 py-3.5">
+      <div className="flex items-center gap-4">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium">Check for updates</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-(--p-fg3)">{version ? `Version ${version}` : "paisa also checks once a day."}</span>
+        </span>
+        {state === "ready" ? (
+          <Button size="sm" onClick={() => void startLiveUpdate().catch(() => setState("failed"))}>
+            Restart
+          </Button>
+        ) : (
+          <Button size="sm" variant="secondary" loading={state === "checking"} onClick={() => void check()}>
+            Check
+          </Button>
+        )}
+      </div>
+      {note && (
+        <div role="status">
+          <Note tone={state === "failed" ? "warn" : "info"}>{note}</Note>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Settings: notifications, app lock, Storage & backup, updates, and deleting the account. */
 export function SettingsScreen() {
   const navigate = useNavigate();
   const { notify, setNotify, lock, set } = useSettings();
@@ -231,6 +278,12 @@ export function SettingsScreen() {
           <i className="ri-arrow-right-s-line text-[22px] text-(--p-fg3)" aria-hidden />
         </button>
       </Section>
+
+      {Capacitor.isNativePlatform() && (
+        <Section title="About">
+          <Updates />
+        </Section>
+      )}
 
       {token && (
         <Section title="Account">

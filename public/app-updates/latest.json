@@ -1,7 +1,7 @@
 {
-  "bundle": 1,
-  "url": "https://paisa.mohammedyaseenagha.in/app-updates/1.zip",
-  "checksum": "a9ca298b844500091cc64e511f1fd51ab33c4e4f4f42e1b2b093a139a22acb19",
+  "bundle": 2,
+  "url": "https://paisa.mohammedyaseenagha.in/app-updates/2.zip",
+  "checksum": "d1555d0cf9124b4fb3ae95814a534d162c35736eb0a26ae88e50e673a49fe487",
   "minNative": 5,
-  "releasedAt": "2026-12-25T18:14:31.783Z"
+  "releasedAt": "2026-12-25T18:29:36.313Z"
 }

@@ -54,13 +54,17 @@ function AppLayout() {
   }, [hash]);
   if ((pending && token) || !(mode === "local" || (mode === "remote" && token))) return <Start />;
   return (
-    <AppFrame user={mode === "local" ? LOCAL_USER : (user ?? { name: "You", email: "" })}>
-      <Outlet />
-      <PullToRefresh local={mode === "local"} />
-      <WidgetSync />
-      <NotificationSync />
+    <>
+      <PullToRefresh local={mode === "local"}>
+        <AppFrame user={mode === "local" ? LOCAL_USER : (user ?? { name: "You", email: "" })}>
+          <Outlet />
+          <WidgetSync />
+          <NotificationSync />
+        </AppFrame>
+      </PullToRefresh>
+      {/* Outside the page, so it stays put while the page is pulled down. */}
       <TabBar unread={unread} />
-    </AppFrame>
+    </>
   );
 }
 

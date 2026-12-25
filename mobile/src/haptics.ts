@@ -19,3 +19,8 @@ export const tapUndone = () => {
 export const tapFailed = () => {
   if (native) void Haptics.notification({ type: NotificationType.Warning }).catch(() => undefined);
 };
+
+/** Pulled down far enough to refresh. */
+export const tapTick = () => {
+  if (native) void Haptics.selectionChanged().catch(() => undefined);
+};

@@ -9,7 +9,7 @@ import { Sheet } from "./screens/ui";
 import { SERVER_URL } from "./state";
 
 /**
- * Keeps the app up to date, checking at most once a day:
+ * Keeps the app up to date, checking once a day (sooner after a check that failed) and from Settings › About:
  *
  * - Live updates: the app's screens (this web bundle) are published on paisa's website by
  *   scripts/release-app-update.mjs, as public/app-updates/<n>.zip plus latest.json. A newer bundle that
@@ -27,24 +27,60 @@ const THIS_BUNDLE = Number(import.meta.env.VITE_APP_BUNDLE ?? 0) || 0;
 
 type Latest = { bundle: number; url: string; checksum: string; minNative: number };
 
-/** True once a day: remembers when the last check started, so an app that's reopened often checks once. */
+/** After a check that didn't finish (no internet, a broken download), try again on an opening this much later. */
+const RETRY_MS = 15 * 60 * 1000;
+
+/** True once a day. Until `checkDone` confirms the check finished, it only counts as a short pause. */
 async function dueForCheck(): Promise<boolean> {
   const { value } = await Preferences.get({ key: LAST_CHECK_KEY });
   const last = Number(value) || 0;
   if (Date.now() - last < DAY_MS) return false;
-  await Preferences.set({ key: LAST_CHECK_KEY, value: String(Date.now()) });
+  await Preferences.set({ key: LAST_CHECK_KEY, value: String(Date.now() - DAY_MS + RETRY_MS) });
   return true;
 }
+const checkDone = () => Preferences.set({ key: LAST_CHECK_KEY, value: String(Date.now()) });
+
+/** `ready`: downloaded, starts with the next opening. `store`: it needs a newer build from Google Play first. */
+export type LiveUpdate = "latest" | "ready" | "store";
 
 /** Downloads a newer bundle of the app's screens, if there is one this build can run, for the next start. */
-async function checkLiveUpdate() {
+async function findLiveUpdate(): Promise<LiveUpdate> {
   const res = await fetch(`${SERVER_URL}/app-updates/latest.json`, { cache: "no-store" });
-  if (!res.ok) return;
+  if (!res.ok) throw new Error(`latest.json answered ${res.status}`);
   const latest = (await res.json()) as Latest;
-  const { build } = await CapApp.getInfo();
-  if (!(latest.bundle > THIS_BUNDLE) || Number(build) < latest.minNative) return;
-  const bundle = await CapacitorUpdater.download({ version: String(latest.bundle), url: latest.url, checksum: latest.checksum });
-  await CapacitorUpdater.next({ id: bundle.id });
+  let result: LiveUpdate = "latest";
+  if (latest.bundle > THIS_BUNDLE) {
+    const { build } = await CapApp.getInfo();
+    if (Number(build) < latest.minNative) result = "store";
+    else {
+      const waiting = await CapacitorUpdater.getNextBundle();
+      if (waiting?.version !== String(latest.bundle)) {
+        const bundle = await CapacitorUpdater.download({ version: String(latest.bundle), url: latest.url, checksum: latest.checksum });
+        await CapacitorUpdater.next({ id: bundle.id });
+      }
+      result = "ready";
+    }
+  }
+  await checkDone();
+  return result;
+}
+
+let checking: Promise<LiveUpdate> | null = null;
+/** The daily check and the button in Settings share one check, so nothing is downloaded twice. Rejects if it couldn't finish. */
+export function checkLiveUpdate(): Promise<LiveUpdate> {
+  checking ??= findLiveUpdate().finally(() => {
+    checking = null;
+  });
+  return checking;
+}
+
+/** Starts the downloaded update now instead of the next time paisa goes to the background. */
+export const startLiveUpdate = () => CapacitorUpdater.reload();
+
+/** "1.0.0 (5), update 2": the Play build, then the live update running on it. */
+export async function versionLabel(): Promise<string> {
+  const { version, build } = await CapApp.getInfo();
+  return `${version} (${build})${THIS_BUNDLE ? `, update ${THIS_BUNDLE}` : ""}`;
 }
 
 /** Starts Play's background download when it has a newer native build. Resolves true once one is downloaded. */
